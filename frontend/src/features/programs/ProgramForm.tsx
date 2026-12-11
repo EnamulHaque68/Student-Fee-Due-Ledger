@@ -1,27 +1,99 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { useFieldArray, useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { Button } from '../../components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { isWholePositiveTaka } from '../../validation/common';
 import { createProgram } from './programsApi';
 import type { CreateProgramPayload, Program } from './types';
 
-interface CourseRowDraft {
-  key: number;
-  name: string;
-  fee: string;
-}
+const courseDraftSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Every course name is required.')
+    .max(150, 'Course name must not exceed 150 characters.'),
+  fee: z
+    .string()
+    .trim()
+    .refine((val) => /^\d+$/.test(val), 'Course fee must be a positive whole-Taka integer.')
+    .refine((val) => isWholePositiveTaka(Number(val)), 'Course fee must be greater than 0 BDT.'),
+});
+
+const programSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Program name is required.')
+      .max(150, 'Program name must not exceed 150 characters.'),
+    batch: z.string().trim().max(80, 'Batch information must not exceed 80 characters.'),
+    courses: z.array(courseDraftSchema).min(1, 'At least one course must be assigned.'),
+  })
+  .superRefine((data, ctx) => {
+    const fullName = data.batch ? `${data.name} - ${data.batch}` : data.name;
+    if (fullName.length > 150) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Program name and batch combined must not exceed 150 characters.',
+        path: ['name'],
+      });
+    }
+
+    const seen = new Set<string>();
+    data.courses.forEach((course, idx) => {
+      const lower = course.name.trim().toLowerCase();
+      if (lower && seen.has(lower)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Duplicate course name "${course.name}" within the same program.`,
+          path: ['courses', idx, 'name'],
+        });
+      }
+      seen.add(lower);
+    });
+  });
+
+type ProgramFormValues = z.infer<typeof programSchema>;
 
 interface ProgramFormProps {
   onProgramCreated: (program: Program) => void;
 }
 
 export function ProgramForm({ onProgramCreated }: ProgramFormProps) {
-  const [name, setName] = useState('');
-  const [batch, setBatch] = useState('');
-  const [nextRowKey, setNextRowKey] = useState(2);
-  const [courseRows, setCourseRows] = useState<CourseRowDraft[]>([{ key: 1, name: '', fee: '' }]);
-  const [validationError, setValidationError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<ProgramFormValues>({
+    resolver: zodResolver(programSchema),
+    defaultValues: {
+      name: '',
+      batch: '',
+      courses: [{ name: '', fee: '' }],
+    },
+  });
+
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: 'courses',
+  });
 
   const {
     execute,
@@ -30,207 +102,160 @@ export function ProgramForm({ onProgramCreated }: ProgramFormProps) {
     clearError,
   } = useAsyncAction(async (payload: CreateProgramPayload) => createProgram(payload));
 
-  function addCourseRow() {
-    setCourseRows((prev) => [...prev, { key: nextRowKey, name: '', fee: '' }]);
-    setNextRowKey((k) => k + 1);
-  }
-
-  function removeCourseRow(key: number) {
-    setCourseRows((prev) => (prev.length > 1 ? prev.filter((row) => row.key !== key) : prev));
-  }
-
-  function updateCourseRow(key: number, field: 'name' | 'fee', value: string) {
-    setCourseRows((prev) =>
-      prev.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
-    );
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setValidationError(null);
+  const onValidSubmit = handleSubmit(async (values) => {
     setSuccessMessage(null);
     clearError();
 
-    const trimmedName = name.trim();
-    const trimmedBatch = batch.trim();
-
-    if (!trimmedName) {
-      setValidationError('Program name is required.');
-      return;
-    }
-
-    const fullPreviewName = trimmedBatch ? `${trimmedName} - ${trimmedBatch}` : trimmedName;
-    if (fullPreviewName.length > 150) {
-      setValidationError('Program name and batch combined must not exceed 150 characters.');
-      return;
-    }
-
-    if (courseRows.length === 0) {
-      setValidationError('At least one course must be assigned to the program.');
-      return;
-    }
-
-    const seenNames = new Set<string>();
-    const parsedCourses: { name: string; fee: number }[] = [];
-
-    for (let i = 0; i < courseRows.length; i++) {
-      const courseName = courseRows[i].name.trim();
-      const rawFee = courseRows[i].fee.trim();
-
-      if (!courseName) {
-        setValidationError(`Course #${i + 1} name is required.`);
-        return;
-      }
-
-      if (courseName.length > 150) {
-        setValidationError(`Course "${courseName}" name must not exceed 150 characters.`);
-        return;
-      }
-
-      const lowerName = courseName.toLowerCase();
-      if (seenNames.has(lowerName)) {
-        setValidationError(`Duplicate course name "${courseName}" within the same program.`);
-        return;
-      }
-      seenNames.add(lowerName);
-
-      if (!/^\d+$/.test(rawFee)) {
-        setValidationError(`Course "${courseName}" fee must be a positive whole-Taka integer.`);
-        return;
-      }
-
-      const feeValue = Number(rawFee);
-      if (!isWholePositiveTaka(feeValue)) {
-        setValidationError(`Course "${courseName}" fee must be greater than 0 BDT.`);
-        return;
-      }
-
-      parsedCourses.push({ name: courseName, fee: feeValue });
-    }
+    const trimmedName = values.name.trim();
+    const trimmedBatch = values.batch.trim();
 
     const created = await execute({
       name: trimmedName,
       ...(trimmedBatch ? { batch: trimmedBatch } : {}),
-      courses: parsedCourses,
+      courses: values.courses.map((c) => ({
+        name: c.name.trim(),
+        fee: Number(c.fee.trim()),
+      })),
     });
 
     if (created) {
       onProgramCreated(created);
-      setName('');
-      setBatch('');
-      setCourseRows([{ key: nextRowKey, name: '', fee: '' }]);
-      setNextRowKey((k) => k + 1);
+      reset({ name: '', batch: '', courses: [{ name: '', fee: '' }] });
       setSuccessMessage(
         `Program "${created.name}" created with ${created.courses.length} course(s).`,
       );
     }
-  }
+  });
+
+  const firstCourseError =
+    errors.courses?.message ??
+    errors.courses?.root?.message ??
+    errors.courses?.find?.((item) => item?.name?.message || item?.fee?.message)?.name?.message ??
+    errors.courses?.find?.((item) => item?.fee?.message)?.fee?.message ??
+    null;
+
+  const validationError = errors.name?.message ?? errors.batch?.message ?? firstCourseError ?? null;
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="card" noValidate>
-      <h3>Create Program with Courses</h3>
-      <p className="muted">
-        Define program name, optional batch information, and one or more courses with whole-Taka
-        fees.
-      </p>
+    <Card>
+      <CardHeader>
+        <CardTitle>Create Program with Courses</CardTitle>
+        <CardDescription>
+          Define program name, optional batch information, and one or more courses with whole-Taka
+          fees.
+        </CardDescription>
+      </CardHeader>
 
-      <div className="form-grid">
-        <div className="form-field">
-          <label htmlFor="program-name">Program Name *</label>
-          <input
-            id="program-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g., Web Development"
-            maxLength={150}
-            disabled={isSubmitting}
-            required
-          />
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="program-batch">Batch Information (Optional)</label>
-          <input
-            id="program-batch"
-            type="text"
-            value={batch}
-            onChange={(e) => setBatch(e.target.value)}
-            placeholder="e.g., Spring 2027 Batch"
-            maxLength={80}
-            disabled={isSubmitting}
-          />
-        </div>
-      </div>
-
-      <div className="courses-builder">
-        <div className="card-header">
-          <h4>Courses &amp; Initial Fees</h4>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={addCourseRow}
-            disabled={isSubmitting}
-          >
-            + Add Course
-          </button>
-        </div>
-
-        {courseRows.map((row, idx) => (
-          <div key={row.key} className="course-row">
-            <div className="form-field">
-              <label htmlFor={`course-name-${row.key}`}>Course #{idx + 1} Name *</label>
-              <input
-                id={`course-name-${row.key}`}
+      <CardContent>
+        <form onSubmit={(e) => void onValidSubmit(e)} noValidate className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="program-name">Program Name *</Label>
+              <Input
+                id="program-name"
                 type="text"
-                value={row.name}
-                onChange={(e) => updateCourseRow(row.key, 'name', e.target.value)}
-                placeholder="e.g., Frontend"
+                placeholder="e.g., Web Development"
                 maxLength={150}
                 disabled={isSubmitting}
+                {...register('name')}
               />
             </div>
 
-            <div className="form-field">
-              <label htmlFor={`course-fee-${row.key}`}>Fee (BDT) *</label>
-              <input
-                id={`course-fee-${row.key}`}
+            <div className="space-y-1.5">
+              <Label htmlFor="program-batch">Batch Information (Optional)</Label>
+              <Input
+                id="program-batch"
                 type="text"
-                inputMode="numeric"
-                value={row.fee}
-                onChange={(e) => updateCourseRow(row.key, 'fee', e.target.value)}
-                placeholder="e.g., 12000"
+                placeholder="e.g., Spring 2027 Batch"
+                maxLength={80}
                 disabled={isSubmitting}
+                {...register('batch')}
               />
-            </div>
-
-            <div className="course-row-actions">
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => removeCourseRow(row.key)}
-                disabled={isSubmitting || courseRows.length === 1}
-              >
-                Remove
-              </button>
             </div>
           </div>
-        ))}
-      </div>
 
-      <ErrorAlert message={validationError ?? apiError} />
+          <div className="space-y-3 border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-semibold text-slate-900">Courses &amp; Initial Fees</h4>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => append({ name: '', fee: '' })}
+                disabled={isSubmitting}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />+ Add Course
+              </Button>
+            </div>
 
-      {successMessage && (
-        <div role="status" className="alert-success">
-          {successMessage}
-        </div>
-      )}
+            <div className="space-y-3">
+              {fields.map((field, index) => (
+                <div
+                  key={field.id}
+                  className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-12 sm:items-end"
+                >
+                  <div className="space-y-1.5 sm:col-span-6">
+                    <Label htmlFor={`course-name-${index + 1}`}>Course #{index + 1} Name *</Label>
+                    <Input
+                      id={`course-name-${index + 1}`}
+                      type="text"
+                      placeholder="e.g., Frontend"
+                      maxLength={150}
+                      disabled={isSubmitting}
+                      {...register(`courses.${index}.name`)}
+                    />
+                  </div>
 
-      <div className="form-actions">
-        <button type="submit" className="btn-primary" disabled={isSubmitting}>
-          {isSubmitting ? 'Creating Program...' : 'Create Program'}
-        </button>
-      </div>
-    </form>
+                  <div className="space-y-1.5 sm:col-span-4">
+                    <Label htmlFor={`course-fee-${index + 1}`}>Fee (BDT) *</Label>
+                    <Input
+                      id={`course-fee-${index + 1}`}
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g., 12000"
+                      disabled={isSubmitting}
+                      {...register(`courses.${index}.fee`)}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => remove(index)}
+                      disabled={isSubmitting || fields.length <= 1}
+                      className="w-full"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <ErrorAlert message={validationError ?? apiError} />
+
+          {successMessage && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <span>{successMessage}</span>
+            </div>
+          )}
+
+          <div>
+            <Button type="submit" disabled={isSubmitting}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {isSubmitting ? 'Creating Program...' : 'Create Program'}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

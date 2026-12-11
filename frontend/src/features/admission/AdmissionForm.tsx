@@ -1,7 +1,37 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  Calculator,
+  CheckCircle2,
+  Percent,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { LoadingState } from '../../components/LoadingState';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Select } from '../../components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { formatTaka } from '../../utils/currency';
 import { formatDhakaDateTime } from '../../utils/dhakaTime';
@@ -179,220 +209,348 @@ export function AdmissionForm() {
   const loadingCatalog = branchesLoading || programsLoading;
 
   return (
-    <div className="page-stack">
-      <form onSubmit={(e) => void handleSubmit(e)} className="card" noValidate>
-        <h3>Admit Student</h3>
-        <p className="muted">
-          Select branch, program, one or more courses, and optional discount % (0–100, max 2
-          decimals).
-        </p>
-
+    <div className="space-y-6">
+      <form onSubmit={(e) => void handleSubmit(e)} noValidate>
         {loadingCatalog && <LoadingState message="Loading branches and programs..." />}
-        <ErrorAlert message={branchesError} onRetry={() => void reloadBranches()} />
-        <ErrorAlert message={programsError} onRetry={() => void reloadPrograms()} />
+        <div className="space-y-3">
+          <ErrorAlert message={branchesError} onRetry={() => void reloadBranches()} />
+          <ErrorAlert message={programsError} onRetry={() => void reloadPrograms()} />
+        </div>
 
-        {!loadingCatalog && (branches.length === 0 || programs.length === 0) && (
-          <div className="empty-state">
-            {branches.length === 0
-              ? 'No branches exist yet. Create a branch on the Setup (Admin) page first.'
-              : 'No programs exist yet. Create a program with courses on the Setup (Admin) page first.'}
-          </div>
-        )}
+        {!loadingCatalog && (branches.length === 0 || programs.length === 0) ? (
+          <Card>
+            <CardContent className="p-6 text-center text-sm text-slate-600">
+              {branches.length === 0
+                ? 'No branches exist yet. Create a branch on the Setup Management page first.'
+                : 'No programs exist yet. Create a program with courses on the Setup Management page first.'}
+            </CardContent>
+          </Card>
+        ) : (
+          branches.length > 0 &&
+          programs.length > 0 && (
+            <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+              {/* Left Column: Structured Form Sections */}
+              <div className="space-y-6 lg:col-span-7">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                      A. Student Information
+                    </CardTitle>
+                    <CardDescription>
+                      Enter student identity and the admission branch.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="admission-branch">Admission Branch *</Label>
+                      <Select
+                        id="admission-branch"
+                        value={branchId}
+                        onChange={(e) => setBranchId(e.target.value)}
+                        disabled={isSubmitting}
+                      >
+                        {branches.map((branch) => (
+                          <option key={branch.id} value={branch.id}>
+                            [{branch.code}] {branch.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
 
-        {branches.length > 0 && programs.length > 0 && (
-          <>
-            <div className="form-grid">
-              <div className="form-field">
-                <label htmlFor="admission-branch">Admission Branch *</label>
-                <select
-                  id="admission-branch"
-                  value={branchId}
-                  onChange={(e) => setBranchId(e.target.value)}
-                  disabled={isSubmitting}
-                >
-                  {branches.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      [{branch.code}] {branch.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="admission-student-name">Student Name *</label>
-                <input
-                  id="admission-student-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g., Tariqul Islam"
-                  maxLength={150}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="admission-student-mobile">Mobile Number *</label>
-                <input
-                  id="admission-student-mobile"
-                  type="text"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  placeholder="e.g., 01711000111"
-                  maxLength={30}
-                  disabled={isSubmitting}
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="admission-program">Program *</label>
-                <select
-                  id="admission-program"
-                  value={programId}
-                  onChange={(e) => handleProgramChange(e.target.value)}
-                  disabled={isSubmitting}
-                >
-                  {programs.map((program) => (
-                    <option key={program.id} value={program.id}>
-                      {program.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="admission-discount">Discount % (0–100, max 2 decimals)</label>
-                <input
-                  id="admission-discount"
-                  type="text"
-                  inputMode="decimal"
-                  value={discountInput}
-                  onChange={(e) => setDiscountInput(e.target.value)}
-                  placeholder="0"
-                  disabled={isSubmitting}
-                />
-              </div>
-            </div>
-
-            {selectedProgram && (
-              <fieldset className="course-checklist">
-                <legend>Select Courses for {selectedProgram.name} *</legend>
-                {(selectedProgram.courses ?? []).map((course) => {
-                  const checked = selectedCourseIds.includes(course.id);
-                  return (
-                    <label key={course.id} className="course-checkbox-item">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleCourse(course.id)}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="admission-student-name">Student Name *</Label>
+                      <Input
+                        id="admission-student-name"
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g., Tariqul Islam"
+                        maxLength={150}
                         disabled={isSubmitting}
                       />
-                      <span>
-                        {course.name} — <strong>{formatTaka(course.fee)}</strong>
-                      </span>
-                    </label>
-                  );
-                })}
-              </fieldset>
-            )}
+                    </div>
 
-            {selectedCourses.length > 0 && (
-              <section className="preview-box" aria-label="Live Fee Preview">
-                <h4>Live Fee Preview (Estimated — Server Calculation Authoritative)</h4>
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Course</th>
-                        <th>Fee</th>
-                        <th>Discount</th>
-                        <th>Payable</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {livePreview.courses.map((line) => (
-                        <tr key={line.courseId}>
-                          <td>{line.courseName}</td>
-                          <td>{formatTaka(line.fee)}</td>
-                          <td>{formatTaka(line.discount)}</td>
-                          <td>{formatTaka(line.payable)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th>Total</th>
-                        <th>{formatTaka(livePreview.totalFee)}</th>
-                        <th>{formatTaka(livePreview.totalDiscount)}</th>
-                        <th>{formatTaka(livePreview.totalPayable)}</th>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </section>
-            )}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="admission-student-mobile">Mobile Number *</Label>
+                      <Input
+                        id="admission-student-mobile"
+                        type="text"
+                        value={mobile}
+                        onChange={(e) => setMobile(e.target.value)}
+                        placeholder="e.g., 01711000111"
+                        maxLength={30}
+                        disabled={isSubmitting}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
 
-            <ErrorAlert message={validationError ?? apiError} />
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <BookOpen className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                      B. Academic Information
+                    </CardTitle>
+                    <CardDescription>
+                      Choose a program and select one or more courses to enroll.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="admission-program">Program *</Label>
+                      <Select
+                        id="admission-program"
+                        value={programId}
+                        onChange={(e) => handleProgramChange(e.target.value)}
+                        disabled={isSubmitting}
+                      >
+                        {programs.map((program) => (
+                          <option key={program.id} value={program.id}>
+                            {program.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
 
-            <div className="form-actions">
-              <button type="submit" className="btn-primary" disabled={isSubmitting}>
-                {isSubmitting ? 'Admitting Student...' : 'Save Admission'}
-              </button>
+                    {selectedProgram && (
+                      <fieldset className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <legend className="px-1 text-xs font-semibold text-slate-700">
+                          Select Courses for {selectedProgram.name} *
+                        </legend>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {(selectedProgram.courses ?? []).map((course) => {
+                            const checked = selectedCourseIds.includes(course.id);
+                            return (
+                              <label
+                                key={course.id}
+                                className={`flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2.5 text-sm transition-colors ${
+                                  checked
+                                    ? 'border-blue-500 bg-blue-50/80 text-blue-950'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                }`}
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleCourse(course.id)}
+                                    disabled={isSubmitting}
+                                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                  />
+                                  <span className="font-medium">{course.name}</span>
+                                </span>
+                                <span className="font-semibold text-slate-900">
+                                  {formatTaka(course.fee)}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </fieldset>
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Percent className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                      C. Discount
+                    </CardTitle>
+                    <CardDescription>
+                      Whole-Taka discount rounded with MidpointAwayFromZero (0–100%, max 2
+                      decimals).
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="max-w-xs space-y-1.5">
+                      <Label htmlFor="admission-discount">Discount % (0–100, max 2 decimals)</Label>
+                      <Input
+                        id="admission-discount"
+                        type="text"
+                        inputMode="decimal"
+                        value={discountInput}
+                        onChange={(e) => setDiscountInput(e.target.value)}
+                        placeholder="0"
+                        disabled={isSubmitting}
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Right Column: Sticky Fee Summary */}
+              <div className="space-y-5 lg:sticky lg:top-24 lg:col-span-5">
+                <section aria-label="Live Fee Preview">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Calculator className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                        D. Fee Summary
+                      </CardTitle>
+                      <CardDescription>
+                        Live Fee Preview (Estimated — Server Calculation Authoritative)
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {selectedCourses.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                          Select one or more courses on the left to preview course-wise fees,
+                          discount allocation, and payable total.
+                        </div>
+                      ) : (
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>Course</TableHead>
+                              <TableHead>Fee</TableHead>
+                              <TableHead>Discount</TableHead>
+                              <TableHead>Payable</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {livePreview.courses.map((line) => (
+                              <TableRow key={line.courseId}>
+                                <TableCell className="font-medium text-slate-900">
+                                  {line.courseName}
+                                </TableCell>
+                                <TableCell>{formatTaka(line.fee)}</TableCell>
+                                <TableCell className="text-amber-700">
+                                  -{formatTaka(line.discount)}
+                                </TableCell>
+                                <TableCell className="font-semibold text-slate-900">
+                                  {formatTaka(line.payable)}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                          <TableFooter>
+                            <TableRow>
+                              <TableCell>Total</TableCell>
+                              <TableCell>{formatTaka(livePreview.totalFee)}</TableCell>
+                              <TableCell className="text-amber-700">
+                                -{formatTaka(livePreview.totalDiscount)}
+                              </TableCell>
+                              <TableCell className="text-blue-700">
+                                {formatTaka(livePreview.totalPayable)}
+                              </TableCell>
+                            </TableRow>
+                          </TableFooter>
+                        </Table>
+                      )}
+
+                      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
+                        <div className="flex justify-between text-slate-600">
+                          <span>Total Fee</span>
+                          <span className="font-semibold text-slate-900">
+                            {formatTaka(livePreview.totalFee)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-slate-600">
+                          <span>Discount Amount</span>
+                          <span className="font-semibold text-amber-700">
+                            {formatTaka(livePreview.totalDiscount)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
+                          <span>Final Payable Amount</span>
+                          <span className="text-blue-700">
+                            {formatTaka(livePreview.totalPayable)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <ErrorAlert message={validationError ?? apiError} />
+
+                      <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+                        {isSubmitting ? 'Admitting Student...' : 'Save Admission'}
+                      </Button>
+
+                      <div className="flex items-start gap-2 rounded-xl bg-blue-50/70 px-3 py-2.5 text-xs text-blue-900">
+                        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                        <span>
+                          Admission freezes current course fees into immutable PostgreSQL snapshots.
+                        </span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </section>
+              </div>
             </div>
-          </>
+          )
         )}
       </form>
 
       {savedAdmission && (
-        <section className="card" aria-label="Saved Admission Snapshot">
-          <div role="status" className="alert-success">
-            Student <strong>{savedAdmission.name}</strong> admitted to{' '}
-            <strong>{savedAdmission.programName}</strong> at{' '}
-            <strong>{savedAdmission.branchName}</strong> (Admitted:{' '}
-            {formatDhakaDateTime(savedAdmission.admittedAt)}).
-          </div>
+        <section aria-label="Saved Admission Snapshot">
+          <Card className="border-emerald-200">
+            <CardHeader className="bg-emerald-50/60">
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 text-sm font-medium text-emerald-900"
+              >
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+                  <span>
+                    Student <strong>{savedAdmission.name}</strong> admitted to{' '}
+                    <strong>{savedAdmission.programName}</strong> at{' '}
+                    <strong>{savedAdmission.branchName}</strong> (Admitted:{' '}
+                    {formatDhakaDateTime(savedAdmission.admittedAt)}).
+                  </span>
+                </span>
+                <Badge variant="success">Authoritative Snapshot Saved</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-bold text-slate-900">Authoritative Fee Snapshot</h3>
+                <p className="text-sm text-slate-600">
+                  Mobile: <strong>{savedAdmission.mobile}</strong> · Discount:{' '}
+                  <strong>{savedAdmission.discountPercent}%</strong> · Due:{' '}
+                  <strong className="text-blue-700">{formatTaka(savedAdmission.due)}</strong>
+                </p>
+              </div>
 
-          <h3>Authoritative Fee Snapshot</h3>
-          <p className="muted">
-            Mobile: {savedAdmission.mobile} · Discount: {savedAdmission.discountPercent}% · Due:{' '}
-            <strong>{formatTaka(savedAdmission.due)}</strong>
-          </p>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Course</TableHead>
+                    <TableHead>Fee</TableHead>
+                    <TableHead>Discount</TableHead>
+                    <TableHead>Payable</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {savedAdmission.courses.map((c) => (
+                    <TableRow key={c.courseId}>
+                      <TableCell className="font-semibold text-slate-900">{c.courseName}</TableCell>
+                      <TableCell>{formatTaka(c.fee)}</TableCell>
+                      <TableCell>{formatTaka(c.discount)}</TableCell>
+                      <TableCell className="font-semibold">{formatTaka(c.payable)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                <TableFooter>
+                  <TableRow>
+                    <TableCell>Total</TableCell>
+                    <TableCell>{formatTaka(savedAdmission.totalFee)}</TableCell>
+                    <TableCell>{formatTaka(savedAdmission.totalDiscount)}</TableCell>
+                    <TableCell>{formatTaka(savedAdmission.totalPayable)}</TableCell>
+                  </TableRow>
+                </TableFooter>
+              </Table>
 
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Course</th>
-                  <th>Fee</th>
-                  <th>Discount</th>
-                  <th>Payable</th>
-                </tr>
-              </thead>
-              <tbody>
-                {savedAdmission.courses.map((c) => (
-                  <tr key={c.courseId}>
-                    <td>{c.courseName}</td>
-                    <td>{formatTaka(c.fee)}</td>
-                    <td>{formatTaka(c.discount)}</td>
-                    <td>{formatTaka(c.payable)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th>Total</th>
-                  <th>{formatTaka(savedAdmission.totalFee)}</th>
-                  <th>{formatTaka(savedAdmission.totalDiscount)}</th>
-                  <th>{formatTaka(savedAdmission.totalPayable)}</th>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-          <div className="form-actions">
-            <Link to={`/students/${savedAdmission.id}`} className="btn-primary">
-              Go to Student Details &amp; Take Payment
-            </Link>
-          </div>
+              <div>
+                <Link to={`/students/${savedAdmission.id}`}>
+                  <Button>
+                    Go to Student Details &amp; Take Payment
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
         </section>
       )}
     </div>

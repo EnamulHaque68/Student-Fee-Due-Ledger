@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { Button } from '../../components/ui/button';
+import { Dialog } from '../../components/ui/dialog';
+import { Label } from '../../components/ui/label';
+import { Textarea } from '../../components/ui/textarea';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { formatTaka } from '../../utils/currency';
 import { reversePayment } from './paymentsApi';
@@ -47,36 +52,54 @@ export function ReversalModal({ payment, onClose, onReversed }: ReversalModalPro
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="reversal-title"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) onClose();
+      }}
+      titleId="reversal-title"
     >
-      <div className="modal-card">
-        <h3 id="reversal-title">Reverse Payment</h3>
-
-        <div className="reversal-summary">
-          <div>
-            <strong>Payment Receipt:</strong> <code>{payment.receiptNumber}</code>
+      <div className="space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
+            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <strong>Original Amount:</strong> <strong>{formatTaka(payment.amount)}</strong>
-          </div>
-          <div>
-            <strong>Original Branch:</strong> [{payment.branchCode}] {payment.branchName}
+            <h3 id="reversal-title" className="text-lg font-bold text-slate-900">
+              Reverse Payment
+            </h3>
+            <p className="text-xs text-slate-500">
+              Audit-safe single-use reversal restoring student due.
+            </p>
           </div>
         </div>
 
-        <p className="muted">
+        <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
+          <div className="flex justify-between">
+            <span className="text-slate-500">Payment Receipt:</span>
+            <code className="font-bold text-slate-900">{payment.receiptNumber}</code>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Original Amount:</span>
+            <strong className="text-red-700">{formatTaka(payment.amount)}</strong>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-500">Original Branch:</span>
+            <span className="font-medium text-slate-900">
+              [{payment.branchCode}] {payment.branchName}
+            </span>
+          </div>
+        </div>
+
+        <p className="text-xs leading-relaxed text-slate-500">
           Original payment and receipt number remain permanently in audit history; reversing
-          restores {formatTaka(payment.amount)} back to student due.
+          restores <strong>{formatTaka(payment.amount)}</strong> back to student due.
         </p>
 
-        <form onSubmit={(e) => void handleSubmit(e)} noValidate>
-          <div className="form-field">
-            <label htmlFor="reversal-reason">Reversal Reason *</label>
-            <textarea
+        <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="reversal-reason">Reversal Reason *</Label>
+            <Textarea
               id="reversal-reason"
               rows={3}
               value={reason}
@@ -93,21 +116,16 @@ export function ReversalModal({ payment, onClose, onReversed }: ReversalModalPro
 
           <ErrorAlert message={validationError ?? apiError} />
 
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
               Cancel
-            </button>
-            <button type="submit" className="btn-danger" disabled={isSubmitting}>
+            </Button>
+            <Button type="submit" variant="destructive" disabled={isSubmitting}>
               {isSubmitting ? 'Reversing...' : 'Confirm Reversal'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>
-    </div>
+    </Dialog>
   );
 }

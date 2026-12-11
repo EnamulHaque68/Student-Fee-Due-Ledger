@@ -1,8 +1,10 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BranchProvider } from '../features/branches/BranchContext';
 import { MainLayout } from '../layouts/MainLayout';
+import { createAppQueryClient } from '../lib/queryClient';
 import { OverviewPage } from '../pages/OverviewPage';
 import { SetupPage } from '../pages/SetupPage';
 import { formatDhakaDateTime, getTodayDhakaDate } from '../utils/dhakaTime';
@@ -24,7 +26,7 @@ function Bomb({ shouldThrow }: { shouldThrow: boolean }) {
   return <div>Recovered screen content</div>;
 }
 
-describe('App shell, error boundary, setup screen, and Dhaka timezone helpers', () => {
+describe('App shell, error boundary, setup screen, dashboard, and Dhaka timezone helpers', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
@@ -32,18 +34,16 @@ describe('App shell, error boundary, setup screen, and Dhaka timezone helpers', 
 
   it('catches uncaught render errors in ErrorBoundary and recovers on retry', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    let broken = true;
 
     const { rerender } = render(
       <ErrorBoundary>
-        <Bomb shouldThrow={broken} />
+        <Bomb shouldThrow={true} />
       </ErrorBoundary>,
     );
 
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong');
     expect(screen.getByRole('alert')).toHaveTextContent('Simulated UI render failure');
 
-    broken = false;
     rerender(
       <ErrorBoundary>
         <Bomb shouldThrow={false} />
@@ -54,7 +54,7 @@ describe('App shell, error boundary, setup screen, and Dhaka timezone helpers', 
     expect(screen.getByText('Recovered screen content')).toBeInTheDocument();
   });
 
-  it('renders global branch selector and five navigation links in MainLayout', async () => {
+  it('renders global branch selector, navy sidebar destinations, and setup tabs in MainLayout', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.endsWith('/branches')) {
@@ -70,21 +70,24 @@ describe('App shell, error boundary, setup screen, and Dhaka timezone helpers', 
     });
 
     render(
-      <MemoryRouter initialEntries={['/setup']}>
-        <BranchProvider>
-          <Routes>
-            <Route element={<MainLayout />}>
-              <Route path="/setup" element={<SetupPage />} />
-            </Route>
-          </Routes>
-        </BranchProvider>
-      </MemoryRouter>,
+      <QueryClientProvider client={createAppQueryClient()}>
+        <MemoryRouter initialEntries={['/setup']}>
+          <BranchProvider>
+            <Routes>
+              <Route element={<MainLayout />}>
+                <Route path="/setup" element={<SetupPage />} />
+              </Route>
+            </Routes>
+          </BranchProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
-    expect(screen.getByRole('link', { name: 'Overview' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Setup (Admin)' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Admission' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Setup Management' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Student Admission' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Student List' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Student Details' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Daily Collection' })).toBeInTheDocument();
 
     const select = (await screen.findByLabelText(/Active Branch:/i)) as HTMLSelectElement;
@@ -93,9 +96,8 @@ describe('App shell, error boundary, setup screen, and Dhaka timezone helpers', 
     expect(select.value).toBe('b2');
     expect(localStorage.getItem('ledger_active_branch_id')).toBe('b2');
 
-    // SetupPage renders both Branch Management and Program & Course Management sections
     expect(
-      await screen.findByRole('heading', { level: 2, name: 'Setup (Admin)' }),
+      await screen.findByRole('heading', { level: 2, name: 'Setup Management' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Add New Branch' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Branches' })).toBeInTheDocument();
@@ -103,7 +105,7 @@ describe('App shell, error boundary, setup screen, and Dhaka timezone helpers', 
   });
 
   it('formats Asia/Dhaka date and timestamp identically regardless of input offset', () => {
-    const estInstant = '2026-12-10T13:30:00-05:00'; // 18:30Z = 2026-12-11 00:30 +06:00
+    const estInstant = '2026-12-10T13:30:00-05:00';
     const utcInstant = '2026-12-10T18:30:00Z';
 
     expect(getTodayDhakaDate(new Date(estInstant))).toBe('2026-12-11');
@@ -112,7 +114,7 @@ describe('App shell, error boundary, setup screen, and Dhaka timezone helpers', 
     expect(formatDhakaDateTime(utcInstant)).toContain('11 Dec 2026');
   });
 
-  it('renders redesigned fintech OverviewPage with KPI strip, analytics, branch card, and recent payments', async () => {
+  it('renders SaaS Dashboard KPIs, Recharts analytics, recent payments, branch card, and sidebar toggle', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.endsWith('/branches')) {
@@ -180,22 +182,32 @@ describe('App shell, error boundary, setup screen, and Dhaka timezone helpers', 
     });
 
     render(
-      <MemoryRouter initialEntries={['/']}>
-        <BranchProvider>
-          <Routes>
-            <Route element={<MainLayout />}>
-              <Route path="/" element={<OverviewPage />} />
-            </Route>
-          </Routes>
-        </BranchProvider>
-      </MemoryRouter>,
+      <QueryClientProvider client={createAppQueryClient()}>
+        <MemoryRouter initialEntries={['/']}>
+          <BranchProvider>
+            <Routes>
+              <Route element={<MainLayout />}>
+                <Route path="/" element={<OverviewPage />} />
+              </Route>
+            </Routes>
+          </BranchProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
 
-    expect(await screen.findByText('Total Receivable')).toBeInTheDocument();
-    expect(screen.getByText('Analytics & Collection Insights')).toBeInTheDocument();
-    expect(screen.getByText('Active Branch Account')).toBeInTheDocument();
+    expect(await screen.findByText('Total Students')).toBeInTheDocument();
+    expect(screen.getByText('Total Collection')).toBeInTheDocument();
+    expect(screen.getByText('Total Due')).toBeInTheDocument();
+    expect(screen.getByText(/Today's Payment Count/i)).toBeInTheDocument();
+    expect(screen.getByText('Collection Analytics')).toBeInTheDocument();
+    expect(screen.getByText('Selected Cashier Branch')).toBeInTheDocument();
     expect(screen.getByText('Quick Actions')).toBeInTheDocument();
     expect(await screen.findByText('0010000001')).toBeInTheDocument();
-    expect(screen.getAllByText('Collected').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Collected')).toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole('button', { name: 'Toggle navigation menu' });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -1,7 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
+import { CheckCircle2, RefreshCw, RotateCcw, ShieldAlert } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { LoadingState } from '../components/LoadingState';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/ui/table';
 import { PaymentForm } from '../features/payments/PaymentForm';
 import { PaymentReceiptCard } from '../features/payments/PaymentReceiptCard';
 import { ReversalModal } from '../features/payments/ReversalModal';
@@ -64,201 +76,288 @@ export function StudentDetailsPage() {
   const reversedPayments = student?.payments.filter((p) => p.isReversed && p.reversal) ?? [];
 
   return (
-    <div className="page-stack">
-      <section className="card">
-        <div className="card-header">
+    <div className="space-y-6">
+      <Card>
+        <CardHeader className="flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h2>Student Details</h2>
-            <p className="muted">
+            <CardTitle className="text-lg">Student Details</CardTitle>
+            <CardDescription>
               Complete fee breakdown, due ledger, payment collection, and reversal audit.
-            </p>
+            </CardDescription>
           </div>
-          <button
+          <Button
             type="button"
-            className="btn-secondary"
+            variant="secondary"
+            size="sm"
             onClick={() => void loadStudent()}
             disabled={loading}
           >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
             Refresh Ledger
-          </button>
-        </div>
+          </Button>
+        </CardHeader>
 
-        {loading && <LoadingState message="Loading student ledger..." />}
-        <ErrorAlert message={error} onRetry={() => void loadStudent()} />
-      </section>
+        {(loading || error) && (
+          <CardContent className="space-y-3 pt-4">
+            {loading && <LoadingState message="Loading student ledger..." />}
+            <ErrorAlert message={error} onRetry={() => void loadStudent()} />
+          </CardContent>
+        )}
+      </Card>
 
       {student && (
         <>
-          <section className="card" aria-label="Student Summary">
-            <h3>{student.name}</h3>
-            <p className="muted">
-              Mobile: <strong>{student.mobile}</strong> · Program:{' '}
-              <strong>{student.programName}</strong> · Admission Branch:{' '}
-              <strong>{student.branchName}</strong> · Admitted:{' '}
-              {formatDhakaDateTime(student.admittedAt)}
-            </p>
+          {/* Section A & B & C: Profile + Financial Overview + Course Breakdown */}
+          <section aria-label="Student Summary">
+            <Card>
+              <CardHeader className="flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h3 className="text-xl font-bold text-slate-900">{student.name}</h3>
+                    {student.due === 0 ? (
+                      <Badge variant="success">Paid</Badge>
+                    ) : student.totalPaid > 0 ? (
+                      <Badge variant="warning">Partial</Badge>
+                    ) : (
+                      <Badge variant="destructive">Due</Badge>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Mobile: <strong className="text-slate-800">{student.mobile}</strong> · Program:{' '}
+                    <strong className="text-slate-800">{student.programName}</strong> · Admission
+                    Branch: <strong className="text-slate-800">{student.branchName}</strong> ·
+                    Admitted: {formatDhakaDateTime(student.admittedAt)}
+                  </p>
+                </div>
+              </CardHeader>
 
-            <div className="summary-grid">
-              <div className="summary-tile">
-                <span className="muted">Total Fee</span>
-                <strong>{formatTaka(student.totalFee)}</strong>
-              </div>
-              <div className="summary-tile">
-                <span className="muted">Discount ({student.discountPercent}%)</span>
-                <strong>{formatTaka(student.totalDiscount)}</strong>
-              </div>
-              <div className="summary-tile">
-                <span className="muted">Total Payable</span>
-                <strong>{formatTaka(student.totalPayable)}</strong>
-              </div>
-              <div className="summary-tile">
-                <span className="muted">Total Paid (Valid)</span>
-                <strong>{formatTaka(student.totalPaid)}</strong>
-              </div>
-              <div className="summary-tile summary-due">
-                <span className="muted">Due</span>
-                <strong>{formatTaka(student.due)}</strong>
-              </div>
-            </div>
+              <CardContent className="space-y-6 pt-5">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <div className="text-xs font-medium text-slate-500">Total Fee</div>
+                    <div className="mt-1 text-lg font-bold text-slate-900">
+                      {formatTaka(student.totalFee)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <div className="text-xs font-medium text-slate-500">
+                      Discount ({student.discountPercent}%)
+                    </div>
+                    <div className="mt-1 text-lg font-bold text-amber-700">
+                      {formatTaka(student.totalDiscount)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <div className="text-xs font-medium text-slate-500">Total Payable</div>
+                    <div className="mt-1 text-lg font-bold text-slate-900">
+                      {formatTaka(student.totalPayable)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+                    <div className="text-xs font-medium text-emerald-700">Total Paid (Valid)</div>
+                    <div className="mt-1 text-lg font-bold text-emerald-800">
+                      {formatTaka(student.totalPaid)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5">
+                    <div className="text-xs font-medium text-blue-700">Due</div>
+                    <div className="mt-1 text-lg font-bold text-blue-900">
+                      {formatTaka(student.due)}
+                    </div>
+                  </div>
+                </div>
 
-            <h4>Course-wise Fee Breakdown</h4>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Course</th>
-                    <th>Fee</th>
-                    <th>Discount</th>
-                    <th>Payable</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {student.courses.map((c) => (
-                    <tr key={c.courseId}>
-                      <td>{c.courseName}</td>
-                      <td>{formatTaka(c.fee)}</td>
-                      <td>{formatTaka(c.discount)}</td>
-                      <td>{formatTaka(c.payable)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                <div>
+                  <h4 className="mb-3 text-sm font-semibold text-slate-900">
+                    Course-wise Fee Breakdown (Immutable Admission Snapshot)
+                  </h4>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Course</TableHead>
+                        <TableHead>Fee Snapshot</TableHead>
+                        <TableHead>Discount Allocation</TableHead>
+                        <TableHead>Payable</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {student.courses.map((c) => (
+                        <TableRow key={c.courseId}>
+                          <TableCell className="font-semibold text-slate-900">
+                            {c.courseName}
+                          </TableCell>
+                          <TableCell>{formatTaka(c.fee)}</TableCell>
+                          <TableCell className="text-amber-700">{formatTaka(c.discount)}</TableCell>
+                          <TableCell className="font-semibold text-slate-900">
+                            {formatTaka(c.payable)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
           </section>
 
+          {/* Section E: Take Payment + Receipt */}
           <PaymentForm
             studentId={student.id}
             due={student.due}
             onPaymentRecorded={handlePaymentRecorded}
           />
 
-          {latestReceipt && <PaymentReceiptCard receipt={latestReceipt} />}
+          {latestReceipt && (
+            <section aria-label="Payment Receipt">
+              <PaymentReceiptCard receipt={latestReceipt} />
+            </section>
+          )}
 
           {reversalBanner && (
-            <div role="status" className="alert-success">
-              {reversalBanner}
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <span>{reversalBanner}</span>
             </div>
           )}
 
-          <section className="card" aria-label="Payment History">
-            <h3>Payment History</h3>
-            <p className="muted">
-              Payments are immutable audit records. Mistaken payments cannot be deleted and must be
-              reversed.
-            </p>
-            {student.payments.length === 0 ? (
-              <div className="empty-state">No payments recorded yet for this student.</div>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Receipt No</th>
-                      <th>Branch</th>
-                      <th>Amount</th>
-                      <th>Received At (BDT)</th>
-                      <th>Status</th>
-                      <th>Action / Reversal Audit</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {student.payments.map((payment) => (
-                      <tr key={payment.id}>
-                        <td>
-                          <code>{payment.receiptNumber}</code>
-                        </td>
-                        <td>
-                          [{payment.branchCode}] {payment.branchName}
-                        </td>
-                        <td>{formatTaka(payment.amount)}</td>
-                        <td>{formatDhakaDateTime(payment.receivedAt)}</td>
-                        <td>
-                          <span className={payment.isReversed ? 'badge-reversed' : 'badge-paid'}>
-                            {payment.isReversed ? 'Reversed' : 'Paid'}
-                          </span>
-                        </td>
-                        <td>
-                          {payment.isReversed && payment.reversal ? (
-                            <div className="audit-inline">
-                              <div>
-                                <strong>Reversed:</strong>{' '}
-                                {formatDhakaDateTime(payment.reversal.reversedAt)}
+          {/* Section D: Payment History */}
+          <section aria-label="Payment History">
+            <Card>
+              <CardHeader>
+                <CardTitle>Payment History</CardTitle>
+                <CardDescription>
+                  Payments are immutable audit records. Mistaken payments cannot be deleted and must
+                  be reversed.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent>
+                {student.payments.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-8 text-center text-sm text-slate-500">
+                    No payments recorded yet for this student.
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Receipt No</TableHead>
+                        <TableHead>Payment Branch</TableHead>
+                        <TableHead>Amount</TableHead>
+                        <TableHead>Received At (BDT)</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Action / Reversal Audit</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {student.payments.map((payment) => (
+                        <TableRow key={payment.id}>
+                          <TableCell>
+                            <code className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-800">
+                              {payment.receiptNumber}
+                            </code>
+                          </TableCell>
+                          <TableCell>
+                            [{payment.branchCode}] {payment.branchName}
+                          </TableCell>
+                          <TableCell className="font-semibold text-slate-900">
+                            {formatTaka(payment.amount)}
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-500">
+                            {formatDhakaDateTime(payment.receivedAt)}
+                          </TableCell>
+                          <TableCell>
+                            <span className={payment.isReversed ? 'badge-reversed' : 'badge-paid'}>
+                              {payment.isReversed ? 'Reversed' : 'Paid'}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {payment.isReversed && payment.reversal ? (
+                              <div className="space-y-0.5 text-xs">
+                                <div className="font-semibold text-red-700">
+                                  Reversed: {formatDhakaDateTime(payment.reversal.reversedAt)}
+                                </div>
+                                <div className="text-slate-500">
+                                  Reason: {payment.reversal.reason}
+                                </div>
                               </div>
-                              <div className="muted">Reason: {payment.reversal.reason}</div>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn-danger-outline"
-                              onClick={() => setReversalTarget(payment)}
-                            >
-                              Reverse
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="destructiveOutline"
+                                size="sm"
+                                onClick={() => setReversalTarget(payment)}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                                Reverse
+                              </Button>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
           </section>
 
+          {/* Section F: Reversal Audit Records */}
           {reversedPayments.length > 0 && (
-            <section className="card" aria-label="Reversal Audit Trail">
-              <h3>Reversal Audit Records</h3>
-              <p className="muted">
-                Separate immutable reversal entries preserving original payment receipt numbers and
-                branch attribution.
-              </p>
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Original Receipt</th>
-                      <th>Original Branch</th>
-                      <th>Reversed Amount</th>
-                      <th>Reversed At (BDT)</th>
-                      <th>Reversal Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {reversedPayments.map((payment) => (
-                      <tr key={payment.reversal!.id}>
-                        <td>
-                          <code>{payment.receiptNumber}</code>
-                        </td>
-                        <td>
-                          [{payment.branchCode}] {payment.branchName}
-                        </td>
-                        <td>{formatTaka(payment.amount)}</td>
-                        <td>{formatDhakaDateTime(payment.reversal!.reversedAt)}</td>
-                        <td>{payment.reversal!.reason}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <section aria-label="Reversal Audit Trail">
+              <Card className="border-red-200/80">
+                <CardHeader className="bg-red-50/50">
+                  <CardTitle className="flex items-center gap-2 text-red-900">
+                    <ShieldAlert className="h-4 w-4 text-red-600" aria-hidden="true" />
+                    Reversal Audit Records
+                  </CardTitle>
+                  <CardDescription>
+                    Separate immutable reversal entries preserving original payment receipt numbers
+                    and branch attribution.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="pt-4">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Original Receipt</TableHead>
+                        <TableHead>Original Branch</TableHead>
+                        <TableHead>Reversed Amount</TableHead>
+                        <TableHead>Reversed At (BDT)</TableHead>
+                        <TableHead>Reversal Reason</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {reversedPayments.map((payment) => (
+                        <TableRow key={payment.reversal!.id}>
+                          <TableCell>
+                            <code className="rounded bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">
+                              {payment.receiptNumber}
+                            </code>
+                          </TableCell>
+                          <TableCell>
+                            [{payment.branchCode}] {payment.branchName}
+                          </TableCell>
+                          <TableCell className="font-semibold text-red-700">
+                            {formatTaka(payment.amount)}
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-500">
+                            {formatDhakaDateTime(payment.reversal!.reversedAt)}
+                          </TableCell>
+                          <TableCell className="text-slate-700">
+                            {payment.reversal!.reason}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
             </section>
           )}
 

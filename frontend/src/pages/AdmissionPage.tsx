@@ -2,14 +2,14 @@ import { AdmissionForm } from '../features/admission/AdmissionForm';
 
 export function AdmissionPage() {
   return (
-    <div className="page-stack">
-      <section className="card">
-        <h2>Student Admission (ভর্তি)</h2>
-        <p className="muted">
-          Enroll a student into one program with one or more courses. Fees and discounts are frozen
-          as an immutable admission snapshot.
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">Student Admission</h2>
+        <p className="mt-0.5 text-sm text-slate-500">
+          Enroll a student into an institute program with selected courses and optional discount
+          percentage.
         </p>
-      </section>
+      </div>
 
       <AdmissionForm />
     </div>

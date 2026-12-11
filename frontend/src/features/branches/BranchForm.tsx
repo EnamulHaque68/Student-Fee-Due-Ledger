@@ -1,18 +1,56 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { CheckCircle2, Plus } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { Button } from '../../components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { createBranch } from './branchesApi';
 import type { Branch } from './types';
+
+const branchSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Branch name is required.')
+    .max(120, 'Branch name must not exceed 120 characters.'),
+  code: z
+    .string()
+    .trim()
+    .refine(
+      (val) => val === '' || (/^\d{3}$/.test(val) && val !== '000'),
+      'Branch code must be a three-digit number between 001 and 999 (or leave blank to auto-assign).',
+    ),
+});
+
+type BranchFormValues = z.infer<typeof branchSchema>;
 
 interface BranchFormProps {
   onBranchCreated: (branch: Branch) => void;
 }
 
 export function BranchForm({ onBranchCreated }: BranchFormProps) {
-  const [name, setName] = useState('');
-  const [code, setCode] = useState('');
-  const [validationError, setValidationError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<BranchFormValues>({
+    resolver: zodResolver(branchSchema),
+    defaultValues: { name: '', code: '' },
+  });
 
   const {
     execute,
@@ -26,91 +64,77 @@ export function BranchForm({ onBranchCreated }: BranchFormProps) {
     });
   });
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setValidationError(null);
+  const onValidSubmit = handleSubmit(async (values) => {
     setSuccessMessage(null);
     clearError();
 
-    const trimmedName = name.trim();
-    const trimmedCode = code.trim();
-
-    if (!trimmedName) {
-      setValidationError('Branch name is required.');
-      return;
-    }
-
-    if (trimmedName.length > 120) {
-      setValidationError('Branch name must not exceed 120 characters.');
-      return;
-    }
-
-    if (trimmedCode && (!/^\d{3}$/.test(trimmedCode) || trimmedCode === '000')) {
-      setValidationError(
-        'Branch code must be a three-digit number between 001 and 999 (or leave blank to auto-assign).',
-      );
-      return;
-    }
-
-    const created = await execute(trimmedName, trimmedCode);
+    const created = await execute(values.name.trim(), values.code.trim());
     if (created) {
       onBranchCreated(created);
-      setName('');
-      setCode('');
+      reset({ name: '', code: '' });
       setSuccessMessage(`Branch "${created.name}" (Code ${created.code}) created successfully.`);
     }
-  }
+  });
+
+  const validationMessage = errors.name?.message ?? errors.code?.message ?? null;
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="card" noValidate>
-      <h3>Add New Branch</h3>
-      <p className="muted">
-        Leave Branch Code blank to automatically assign the next sequential 3-digit receipt prefix
-        (001–999).
-      </p>
+    <Card>
+      <CardHeader>
+        <CardTitle>Add New Branch</CardTitle>
+        <CardDescription>
+          Leave Branch Code blank to automatically assign the next sequential 3-digit receipt prefix
+          (001–999).
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={(e) => void onValidSubmit(e)} noValidate className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="branch-name">Branch Name *</Label>
+              <Input
+                id="branch-name"
+                type="text"
+                placeholder="e.g., Dhaka Main"
+                maxLength={120}
+                disabled={isSubmitting}
+                {...register('name')}
+              />
+            </div>
 
-      <div className="form-grid">
-        <div className="form-field">
-          <label htmlFor="branch-name">Branch Name *</label>
-          <input
-            id="branch-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g., Dhaka Main"
-            maxLength={120}
-            disabled={isSubmitting}
-            required
-          />
-        </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="branch-code">Branch Code (Optional, 001–999)</Label>
+              <Input
+                id="branch-code"
+                type="text"
+                placeholder="Auto"
+                maxLength={3}
+                disabled={isSubmitting}
+                {...register('code')}
+              />
+            </div>
+          </div>
 
-        <div className="form-field">
-          <label htmlFor="branch-code">Branch Code (Optional, 001–999)</label>
-          <input
-            id="branch-code"
-            type="text"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="Auto"
-            maxLength={3}
-            disabled={isSubmitting}
-          />
-        </div>
-      </div>
+          <ErrorAlert message={validationMessage ?? apiError} />
 
-      <ErrorAlert message={validationError ?? apiError} />
+          {successMessage && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <span>{successMessage}</span>
+            </div>
+          )}
 
-      {successMessage && (
-        <div role="status" className="alert-success">
-          {successMessage}
-        </div>
-      )}
-
-      <div className="form-actions">
-        <button type="submit" className="btn-primary" disabled={isSubmitting}>
-          {isSubmitting ? 'Creating Branch...' : 'Create Branch'}
-        </button>
-      </div>
-    </form>
+          <div>
+            <Button type="submit" disabled={isSubmitting}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {isSubmitting ? 'Creating Branch...' : 'Create Branch'}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

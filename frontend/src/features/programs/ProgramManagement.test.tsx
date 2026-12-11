@@ -78,13 +78,16 @@ describe('ProgramManagement', () => {
       screen.getByText(/Program Details: Web Development - Spring 2027 Batch/i),
     ).toBeInTheDocument();
 
-    // Update Frontend course fee
+    // Update Frontend course fee (includes confirmation dialog)
     const editButtons = screen.getAllByRole('button', { name: /Edit Fee/i });
     fireEvent.click(editButtons[1]); // Frontend row
     fireEvent.change(screen.getByLabelText(/New fee for Frontend/i), {
       target: { value: '14000' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Save Fee/i }));
+
+    expect(await screen.findByText(/Confirm Course Fee Update/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Confirm Fee Update/i }));
 
     expect(
       await screen.findByText(/Updated "Frontend" fee to ৳ 14,000 for future admissions/i),

@@ -1,5 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { AlertTriangle, CheckCircle2, Wallet } from 'lucide-react';
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { Button } from '../../components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Select } from '../../components/ui/select';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { formatTaka } from '../../utils/currency';
 import { isWholePositiveTaka } from '../../validation/common';
@@ -105,78 +117,103 @@ export function PaymentForm({ studentId, due, onPaymentRecorded }: PaymentFormPr
     }
   }
 
+  const trimmedAmount = amountInput.trim();
+  const parsedAmount = /^\d+$/.test(trimmedAmount) ? Number(trimmedAmount) : 0;
+  const exceedsDueWarning =
+    due > 0 && parsedAmount > due
+      ? `Warning: Entered amount (${formatTaka(parsedAmount)}) exceeds remaining due (${formatTaka(due)}). Overpayment is rejected by the ledger.`
+      : null;
+
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="card" noValidate>
-      <h3>Take Payment (টাকা নাও)</h3>
-      <p className="muted">
-        Remaining due: <strong>{formatTaka(due)}</strong>. Optional payment time is recorded in
-        Bangladesh Time (Asia/Dhaka, UTC+6) and cannot be in the future.
-      </p>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Wallet className="h-4 w-4 text-blue-600" aria-hidden="true" />
+          Take Payment (টাকা নাও)
+        </CardTitle>
+        <CardDescription>
+          Remaining due: <strong className="text-slate-900">{formatTaka(due)}</strong>. Optional
+          payment time uses Bangladesh Time (Asia/Dhaka, UTC+6) and cannot be in the future.
+        </CardDescription>
+      </CardHeader>
 
-      {due <= 0 ? (
-        <div role="status" className="alert-success">
-          This student has zero remaining due. No further payment can be collected.
-        </div>
-      ) : (
-        <>
-          <div className="form-grid">
-            <div className="form-field">
-              <label htmlFor="payment-branch">Collecting Branch *</label>
-              <select
-                id="payment-branch"
-                value={branchId}
-                onChange={(e) => {
-                  setBranchId(e.target.value);
-                  setAttemptKey(createAttemptKey());
-                }}
-                disabled={isSubmitting || branches.length === 0}
-              >
-                {branches.length === 0 ? (
-                  <option value="">No branches available</option>
-                ) : (
-                  branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      [{b.code}] {b.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="payment-amount">Amount (BDT) *</label>
-              <input
-                id="payment-amount"
-                type="text"
-                inputMode="numeric"
-                value={amountInput}
-                onChange={(e) => handleAmountChange(e.target.value)}
-                placeholder={`Up to ${due}`}
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="payment-received-at">Payment Time (Optional, Asia/Dhaka)</label>
-              <input
-                id="payment-received-at"
-                type="datetime-local"
-                value={receivedAtInput}
-                onChange={(e) => handleReceivedAtChange(e.target.value)}
-                disabled={isSubmitting}
-              />
-            </div>
+      <CardContent>
+        {due <= 0 ? (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+            <span>This student has zero remaining due. No further payment can be collected.</span>
           </div>
+        ) : (
+          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="payment-branch">Collecting Branch *</Label>
+                <Select
+                  id="payment-branch"
+                  value={branchId}
+                  onChange={(e) => {
+                    setBranchId(e.target.value);
+                    setAttemptKey(createAttemptKey());
+                  }}
+                  disabled={isSubmitting || branches.length === 0}
+                >
+                  {branches.length === 0 ? (
+                    <option value="">No branches available</option>
+                  ) : (
+                    branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        [{b.code}] {b.name}
+                      </option>
+                    ))
+                  )}
+                </Select>
+              </div>
 
-          <ErrorAlert message={validationError ?? apiError} />
+              <div className="space-y-1.5">
+                <Label htmlFor="payment-amount">Amount (BDT) *</Label>
+                <Input
+                  id="payment-amount"
+                  type="text"
+                  inputMode="numeric"
+                  value={amountInput}
+                  onChange={(e) => handleAmountChange(e.target.value)}
+                  placeholder={`Up to ${due}`}
+                  disabled={isSubmitting}
+                />
+              </div>
 
-          <div className="form-actions">
-            <button type="submit" className="btn-primary" disabled={isSubmitting}>
-              {isSubmitting ? 'Processing Payment...' : 'টাকা নাও (Record Payment)'}
-            </button>
-          </div>
-        </>
-      )}
-    </form>
+              <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
+                <Label htmlFor="payment-received-at">Payment Time (Optional, Asia/Dhaka)</Label>
+                <Input
+                  id="payment-received-at"
+                  type="datetime-local"
+                  value={receivedAtInput}
+                  onChange={(e) => handleReceivedAtChange(e.target.value)}
+                  disabled={isSubmitting}
+                />
+              </div>
+            </div>
+
+            {exceedsDueWarning && (
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <span>{exceedsDueWarning}</span>
+              </div>
+            )}
+
+            <ErrorAlert message={validationError ?? apiError} />
+
+            <div>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Processing Payment...' : 'টাকা নাও (Record Payment)'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </CardContent>
+    </Card>
   );
 }
