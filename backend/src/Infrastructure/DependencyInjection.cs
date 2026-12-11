@@ -1,0 +1,47 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using StackExchange.Redis;
+using StudentFeeDueLedger.Application.Common.Interfaces;
+using StudentFeeDueLedger.Infrastructure.Caching;
+using StudentFeeDueLedger.Infrastructure.HealthChecks;
+using StudentFeeDueLedger.Infrastructure.Persistence;
+using StudentFeeDueLedger.Infrastructure.Time;
+
+namespace StudentFeeDueLedger.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var postgresConnectionString = configuration.GetConnectionString("PostgreSQL");
+        if (string.IsNullOrWhiteSpace(postgresConnectionString))
+        {
+            throw new InvalidOperationException(
+                "ConnectionStrings:PostgreSQL must be configured via environment variable or appsettings.");
+        }
+
+        services.AddDbContext<AppDbContext>(options =>
+            options.UseNpgsql(postgresConnectionString, npgsql =>
+                npgsql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
+
+        var redisConnectionString = configuration.GetConnectionString("Redis") ?? "localhost:6379,abortConnect=false";
+        var redisOptions = ConfigurationOptions.Parse(redisConnectionString, ignoreUnknown: true);
+        redisOptions.AbortOnConnectFail = false;
+        redisOptions.ConnectTimeout = 2000;
+        redisOptions.SyncTimeout = 2000;
+
+        services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisOptions));
+        services.AddSingleton<ICacheService, RedisCacheService>();
+        services.AddSingleton<IDateTimeProvider, BangladeshDateTimeProvider>();
+
+        services.AddHealthChecks()
+            .AddCheck<PostgreSqlHealthCheck>("postgresql", failureStatus: HealthStatus.Unhealthy, tags: new[] { "ready", "db" })
+            .AddCheck<RedisHealthCheck>("redis", failureStatus: HealthStatus.Unhealthy, tags: new[] { "ready", "cache" });
+
+        return services;
+    }
+}
