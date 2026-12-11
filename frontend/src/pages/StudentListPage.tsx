@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { LoadingState } from '../components/LoadingState';
 import { getStudents } from '../features/students/studentsApi';
@@ -8,11 +8,19 @@ import { formatTaka } from '../utils/currency';
 import { formatDhakaDateTime } from '../utils/dhakaTime';
 
 export function StudentListPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialQuery = searchParams.get('search') ?? '';
   const [students, setStudents] = useState<StudentListItem[]>([]);
-  const [searchInput, setSearchInput] = useState('');
-  const [activeQuery, setActiveQuery] = useState('');
+  const [searchInput, setSearchInput] = useState(initialQuery);
+  const [activeQuery, setActiveQuery] = useState(initialQuery);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const paramQuery = searchParams.get('search') ?? '';
+    setSearchInput(paramQuery);
+    setActiveQuery(paramQuery);
+  }, [searchParams]);
 
   const loadStudents = useCallback(async (query: string) => {
     setLoading(true);
@@ -33,12 +41,15 @@ export function StudentListPage() {
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setActiveQuery(searchInput.trim());
+    const trimmed = searchInput.trim();
+    setActiveQuery(trimmed);
+    setSearchParams(trimmed ? { search: trimmed } : {});
   }
 
   function handleClear() {
     setSearchInput('');
     setActiveQuery('');
+    setSearchParams({});
   }
 
   return (
