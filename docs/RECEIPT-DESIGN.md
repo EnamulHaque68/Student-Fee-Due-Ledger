@@ -18,28 +18,25 @@
 
 ## 2. Receipt Format & Capacity Analysis
 
-### Recommended Format: `BB` + `SSSSSSSS` (2-Digit Branch Code + 8-Digit Sequence)
+### Approved Format: `BBB` + `SSSSSSS` (3-Digit Branch Code + 7-Digit Sequence)
 ```
-Receipt Number (10 digits):  [ B B ] [ S S S S S S S S ]
-Example (Branch 01, #1):       0 1     0 0 0 0 0 0 0 1   -> "0100000001"
-Example (Branch 12, #459):     1 2     0 0 0 0 0 4 5 9   -> "1200000459"
+Receipt Number (10 digits):  [ B B B ] [ S S S S S S S ]
+Example (Branch 001, #1):      0 0 1     0 0 0 0 0 0 1   -> "0010000001"
+Example (Branch 012, #459):    0 1 2     0 0 0 0 4 5 9   -> "0120000459"
 ```
 
-- **Branch Prefix (`BB`):** 2 zero-padded digits, `01` through `99` (supports up to **99 branches**).
-- **Per-Branch Sequence (`SSSSSSSS`):** 8 zero-padded digits, `00000001` through `99999999` (supports **99,999,999 receipts per branch**).
-- **Formatting Rule:** `string.Create` / `$"{branchCode}{nextSeq:D8}"` stored as `char(10)` in `Payments.ReceiptNumber`.
-
-*(Alternative `BBB` + `SSSSSSS`: 3-digit branch code `001`–`999` for up to 999 branches and 9,999,999 receipts/branch is documented in `DECISIONS.md` for user confirmation if >99 branches are anticipated.)*
+- **Branch Prefix (`BBB`):** 3 zero-padded digits, `001` through `999` (supports up to **999 branches**).
+- **Per-Branch Sequence (`SSSSSSS`):** 7 zero-padded digits, `0000001` through `9999999` (supports **9,999,999 receipts per branch**).
+- **Formatting Rule:** `$"{branchCode}{nextSeq:D7}"` stored as `char(10)` in `Payments.ReceiptNumber`.
 
 ---
 
 ## 3. Branch Code Allocation
 
 - When `POST /branches` creates a new branch inside a transaction:
-  - Option A (auto-assigned sequentially): Query/allocate next available `Code` (`01`, `02`, ...) or accept an explicit 2-digit `code` if provided (validated `01`–`99` and unique).
-  - Recommended default: **Auto-assign next 2-digit code (`01`, `02`, ...)** if `code` is omitted in `POST /branches`, while permitting optional explicit `code` (`01`–`99`), protected by `UX_Branches_Code`.
+  - Auto-assign next sequential 3-digit code (`001`, `002`, ...) if `code` is omitted, or validate an explicit 3-digit code (`001`–`999`), protected by `pg_advisory_xact_lock(1001)` and `UX_Branches_Code`.
   - Initialize the branch's `BranchReceiptCounters` row (`BranchId`, `LastSequence = 0`, `UpdatedAt = UtcNow`) inside the **same** `POST /branches` transaction so every branch is guaranteed to have a counter row before any payment arrives.
-- If `Code > 99` (capacity exceeded), fail cleanly with `422` / `409` descriptive error rather than silently truncating digits.
+- If `Code > 999` (capacity exceeded), fail cleanly with `422` descriptive error rather than silently truncating digits.
 
 ---
 
@@ -68,7 +65,7 @@ Inside the single PostgreSQL `READ COMMITTED` transaction of `POST /students/{st
    - Any concurrent transaction on another instance targeting the same `@branchId` blocks on that row until Transaction 1 commits or rolls back.
    - Lock hold time is minimal (microseconds) because Step 3 happens **only after** all validation and due checks pass!
 4. **Step 4 — Check Capacity & Format 10-Digit Receipt:**
-   Verify `1 <= nextSequence <= 99_999_999`, format `receiptNumber = $"{branchCode}{nextSequence:D8}"`.
+   Verify `1 <= nextSequence <= 9_999_999`, format `receiptNumber = $"{branchCode}{nextSequence:D7}"`.
 5. **Step 5 — Insert Payment & Commit:**
    `INSERT INTO "Payments" (...) VALUES (...)` and `COMMIT`.
 
@@ -86,7 +83,7 @@ Inside the single PostgreSQL `READ COMMITTED` transaction of `POST /students/{st
 
 ## 5. Database Constraints Protecting Receipts
 
-1. `Branches`: `UNIQUE ("Code")`, `CHECK ("Code" ~ '^[0-9]{2}$' AND "Code" <> '00')`.
-2. `BranchReceiptCounters`: `PK ("BranchId")`, `CHECK ("LastSequence" >= 0 AND "LastSequence" <= 99999999)`.
+1. `Branches`: `UNIQUE ("Code")`, `CHECK ("Code" ~ '^[0-9]{3}$' AND "Code" <> '000')`.
+2. `BranchReceiptCounters`: `PK ("BranchId")`, `CHECK ("LastSequence" >= 0 AND "LastSequence" <= 9999999)`.
 3. `Payments`: `UNIQUE ("ReceiptNumber")`, `CHECK ("ReceiptNumber" ~ '^[0-9]{10}$')`.
 4. `Payments`: No `DELETE` or `UPDATE` endpoints exist; `PaymentReversals` references `Payments.Id` with `ON DELETE RESTRICT`.

@@ -87,7 +87,7 @@ public sealed class BranchesEndpointTests
         try
         {
             // Invalid input -> 400
-            var invalidResponse = await client.PostAsJsonAsync("/branches", new CreateBranchRequest("   ", "00"));
+            var invalidResponse = await client.PostAsJsonAsync("/branches", new CreateBranchRequest("   ", "000"));
             invalidResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var invalidProblem = await invalidResponse.Content.ReadFromJsonAsync<ProblemDetails>();
             invalidProblem.Should().NotBeNull();
@@ -100,7 +100,7 @@ public sealed class BranchesEndpointTests
             var created = await createResponse.Content.ReadFromJsonAsync<BranchDto>();
             created.Should().NotBeNull();
             created!.Name.Should().Be(uniqueName);
-            created.Code.Should().MatchRegex("^[0-9]{2}$");
+            created.Code.Should().MatchRegex("^[0-9]{3}$");
             createdIds.Add(created.Id);
             spyCache.RemovedKeys.Should().Contain(BranchCacheKeys.AllBranches);
 

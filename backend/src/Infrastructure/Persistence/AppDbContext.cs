@@ -19,6 +19,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<PaymentReversal> PaymentReversals => Set<PaymentReversal>();
     public DbSet<BranchReceiptCounter> BranchReceiptCounters => Set<BranchReceiptCounter>();
+    public DbSet<PaymentIdempotencyRecord> PaymentIdempotencyRecords => Set<PaymentIdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

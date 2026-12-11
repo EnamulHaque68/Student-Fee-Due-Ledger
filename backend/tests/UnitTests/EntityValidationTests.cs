@@ -9,17 +9,17 @@ public sealed class EntityValidationTests
     [Fact]
     public void BranchReceiptCounter_FormatsTenDigitBranchReceipt()
     {
-        var receipt = BranchReceiptCounter.FormatReceiptNumber("01", 42);
+        var receipt = BranchReceiptCounter.FormatReceiptNumber("001", 42);
 
-        receipt.Should().Be("0100000042");
+        receipt.Should().Be("0010000042");
         receipt.Length.Should().Be(10);
     }
 
     [Theory]
-    [InlineData("00")]
-    [InlineData("1")]
-    [InlineData("AB")]
-    [InlineData("100")]
+    [InlineData("000")]
+    [InlineData("01")]
+    [InlineData("ABC")]
+    [InlineData("1000")]
     public void Branch_Create_RejectsInvalidBranchCode(string code)
     {
         var act = () => Branch.Create(code, "Dhaka", DateTimeOffset.UtcNow);

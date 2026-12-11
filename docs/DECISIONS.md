@@ -8,12 +8,12 @@
 
 ---
 
-## DEC-01: 10-Digit Branch Receipt Structure (`2-digit branch + 8-digit sequence`) **[CONFIRM]**
+## DEC-01: 10-Digit Branch Receipt Structure (`3-digit branch + 7-digit sequence`) **[Updated Phase 08]**
 - **Brief Ambiguity:** PDF p.3 requires 10-digit, branch-identifiable, sequential, gapless receipts, without specifying how many digits encode the branch vs sequence.
-- **Decision:** Use **`BB` (2 digits, `01`–`99`) + `SSSSSSSS` (8 digits, `00000001`–`99999999`)**, e.g. `0100000001`. `POST /branches` auto-assigns the next sequential code if omitted, or validates an optional explicit 2-digit code (`01`–`99`).
-- **Alternatives Considered:** `3-digit branch (001–999) + 7-digit sequence (0000001–9999999)`.
-- **Trade-off:** `2+8` supports 99 branches and ~100M receipts per branch (virtually inexhaustible per branch), whereas `3+7` supports 999 branches and ~10M receipts/branch. Since an IT training institute in Bangladesh operates tens of branches with high transaction volume, `2+8` gives generous per-branch headroom.
-- **Production Change:** If expansion exceeds 99 branches, migrate new branches to a 3-digit prefix or alphanumeric/12-digit receipt format if policy permits.
+- **Decision:** Use **`BBB` (3 digits, `001`–`999`) + `SSSSSSS` (7 digits, `0000001`–`9999999`)**, e.g. `0010000001` (aligned with the Phase 08 receipt specification `0010000001`). `POST /branches` auto-assigns the next sequential code if omitted, or validates an optional explicit 3-digit code (`001`–`999`).
+- **Alternatives Considered:** `2-digit branch (01–99) + 8-digit sequence (00000001–99999999)`.
+- **Trade-off:** `3+7` supports up to 999 branches and 9,999,999 receipts per branch, matching the `0010000001` receipt format.
+- **Production Change:** If a single high-volume branch approaches 10M receipts, migrate to a 12-digit receipt format if policy permits.
 
 ---
 
@@ -84,7 +84,7 @@
 - **Decision:**
   - `receivedAt > utcNow` returns **`422 Unprocessable Entity`** (domain rule violation alongside `amount > due`), while malformed payloads/discount scale > 2 return **`400 Bad Request`** (RFC 7807 `ProblemDetails`).
   - Frontend prevents rapid double-clicks with synchronous `useRef` + `isSubmitting` button locks.
-  - Extra `IdempotencyRecords` table is omitted from core Phase 2 schema to avoid unnecessary bloat unless requested; optional `Idempotency-Key` support can be added cleanly later if network-retry idempotency is prioritized.
+  - **[Updated Phase 08]:** Added `PaymentIdempotencyRecords` PostgreSQL table supporting optional `Idempotency-Key` headers on `POST /students/{studentId}/payments` so network-retry duplicates return the original `PaymentReceiptDto` without double-charging or consuming another receipt number.
 
 ---
 

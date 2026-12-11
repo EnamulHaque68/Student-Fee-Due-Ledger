@@ -4,7 +4,7 @@ namespace StudentFeeDueLedger.Domain.Entities;
 
 public sealed class BranchReceiptCounter
 {
-    public const long MaxSequence = 99_999_999L;
+    public const long MaxSequence = 9_999_999L;
 
     public Guid BranchId { get; private set; }
     public long LastSequence { get; private set; }
@@ -31,10 +31,10 @@ public sealed class BranchReceiptCounter
         if (sequence < 1 || sequence > MaxSequence)
         {
             throw new BusinessRuleException(
-                $"Receipt sequence {sequence} exceeds branch 8-digit capacity ({MaxSequence}).",
+                $"Receipt sequence {sequence} exceeds branch 7-digit capacity ({MaxSequence}).",
                 "RECEIPT_CAPACITY_EXCEEDED");
         }
 
-        return $"{branchCode}{sequence:D8}";
+        return $"{branchCode}{sequence:D7}";
     }
 }

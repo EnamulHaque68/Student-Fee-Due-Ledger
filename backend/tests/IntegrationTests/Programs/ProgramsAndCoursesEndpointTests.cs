@@ -143,7 +143,7 @@ public sealed class ProgramsAndCoursesEndpointTests
             {
                 var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                 var now = DateTimeOffset.UtcNow;
-                var branch = Branch.Create(Random.Shared.Next(10, 99).ToString(), $"SnapBranch-{Guid.NewGuid():N}", now);
+                var branch = Branch.Create(Random.Shared.Next(100, 999).ToString(), $"SnapBranch-{Guid.NewGuid():N}", now);
                 var counter = BranchReceiptCounter.Initialize(branch.Id, now);
                 var student = Student.Admit(
                     branch.Id,

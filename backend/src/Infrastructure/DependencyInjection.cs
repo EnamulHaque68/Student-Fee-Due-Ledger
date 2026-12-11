@@ -5,6 +5,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using StackExchange.Redis;
 using StudentFeeDueLedger.Application.Branches;
 using StudentFeeDueLedger.Application.Common.Interfaces;
+using StudentFeeDueLedger.Application.Payments;
 using StudentFeeDueLedger.Application.Programs;
 using StudentFeeDueLedger.Application.Students;
 using StudentFeeDueLedger.Infrastructure.Caching;
@@ -44,6 +45,8 @@ public static class DependencyInjection
         services.AddScoped<IBranchRepository, BranchRepository>();
         services.AddScoped<IProgramRepository, ProgramRepository>();
         services.AddScoped<IStudentAdmissionRepository, StudentAdmissionRepository>();
+        services.AddScoped<IStudentDetailsRepository, StudentDetailsRepository>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
 
         services.AddHealthChecks()
             .AddCheck<PostgreSqlHealthCheck>("postgresql", failureStatus: HealthStatus.Unhealthy, tags: new[] { "ready", "db" })

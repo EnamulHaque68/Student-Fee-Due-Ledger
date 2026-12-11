@@ -45,9 +45,9 @@ export function BranchForm({ onBranchCreated }: BranchFormProps) {
       return;
     }
 
-    if (trimmedCode && (!/^\d{2}$/.test(trimmedCode) || trimmedCode === '00')) {
+    if (trimmedCode && (!/^\d{3}$/.test(trimmedCode) || trimmedCode === '000')) {
       setValidationError(
-        'Branch code must be a two-digit number between 01 and 99 (or leave blank to auto-assign).',
+        'Branch code must be a three-digit number between 001 and 999 (or leave blank to auto-assign).',
       );
       return;
     }
@@ -65,8 +65,8 @@ export function BranchForm({ onBranchCreated }: BranchFormProps) {
     <form onSubmit={(e) => void handleSubmit(e)} className="card" noValidate>
       <h3>Add New Branch</h3>
       <p className="muted">
-        Leave Branch Code blank to automatically assign the next sequential 2-digit receipt prefix
-        (01–99).
+        Leave Branch Code blank to automatically assign the next sequential 3-digit receipt prefix
+        (001–999).
       </p>
 
       <div className="form-grid">
@@ -85,14 +85,14 @@ export function BranchForm({ onBranchCreated }: BranchFormProps) {
         </div>
 
         <div className="form-field">
-          <label htmlFor="branch-code">Branch Code (Optional, 01–99)</label>
+          <label htmlFor="branch-code">Branch Code (Optional, 001–999)</label>
           <input
             id="branch-code"
             type="text"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="Auto"
-            maxLength={2}
+            maxLength={3}
             disabled={isSubmitting}
           />
         </div>

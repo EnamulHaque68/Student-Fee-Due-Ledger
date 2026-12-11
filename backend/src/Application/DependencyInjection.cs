@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using StudentFeeDueLedger.Application.Branches;
+using StudentFeeDueLedger.Application.Payments;
 using StudentFeeDueLedger.Application.Programs;
 using StudentFeeDueLedger.Application.Students;
 
@@ -20,6 +21,8 @@ public static class DependencyInjection
         services.AddScoped<IUpdateCourseFeeHandler, UpdateCourseFeeHandler>();
 
         services.AddScoped<IAdmitStudentHandler, AdmitStudentHandler>();
+        services.AddScoped<IGetStudentDetailsHandler, GetStudentDetailsHandler>();
+        services.AddScoped<IRecordPaymentHandler, RecordPaymentHandler>();
 
         return services;
     }

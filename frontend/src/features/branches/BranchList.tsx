@@ -17,7 +17,7 @@ export function BranchList({ branches, loading, error, onRetry }: BranchListProp
         <div>
           <h3>Branches</h3>
           <p className="muted">
-            All configured institute branches and their 2-digit receipt code prefixes.
+            All configured institute branches and their 3-digit receipt code prefixes.
           </p>
         </div>
         <button type="button" className="btn-secondary" onClick={onRetry} disabled={loading}>
@@ -53,7 +53,7 @@ export function BranchList({ branches, loading, error, onRetry }: BranchListProp
                   </td>
                   <td>{branch.name}</td>
                   <td>
-                    <code>{branch.code}XXXXXXXX</code>
+                    <code>{branch.code}XXXXXXX</code>
                   </td>
                   <td>{formatDhakaDateTime(branch.createdAt)}</td>
                 </tr>

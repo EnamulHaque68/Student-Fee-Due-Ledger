@@ -20,8 +20,8 @@ public sealed class CreateBranchRequestValidator : AbstractValidator<CreateBranc
                 }
 
                 var trimmed = code.Trim();
-                return trimmed.Length == 2 && trimmed.All(char.IsAsciiDigit) && trimmed != "00";
+                return trimmed.Length == 3 && trimmed.All(char.IsAsciiDigit) && trimmed != "000";
             })
-            .WithMessage("Branch code must be a two-digit number between 01 and 99.");
+            .WithMessage("Branch code must be a three-digit number between 001 and 999.");
     }
 }

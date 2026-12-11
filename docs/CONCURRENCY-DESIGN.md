@@ -85,6 +85,8 @@ Return 201 Created                           Recompute due inside TX (reads comm
 7. Insert into `Payments` (`Id`, `StudentId`, `BranchId`, `ReceiptNumber`, `Amount`, `ReceivedAt`, `CreatedAt`).
 8. `COMMIT`.
 
+> **Retry Idempotency (`PaymentIdempotencyRecords`):** When `Idempotency-Key` is provided on `POST /students/{studentId}/payments`, `PaymentRepository` checks `PaymentIdempotencyRecords` (both pre-lock and inside the `Students` row lock) using a SHA-256 request hash (`studentId|branchId|amount`). Matching retries return the original `PaymentReceiptDto` without re-charging or incrementing `BranchReceiptCounters`; mismatched payloads return `409 Conflict` (`IDEMPOTENCY_KEY_CONFLICT`).
+
 ---
 
 ## 4. Payment Reversal Flow & Immutability (Task 6)

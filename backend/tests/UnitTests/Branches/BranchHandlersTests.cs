@@ -69,7 +69,7 @@ public sealed class BranchHandlersTests
                 throw new ConflictException($"Branch '{name}' already exists.", "DUPLICATE_BRANCH_NAME");
             }
 
-            var code = requestedCode ?? (Branches.Count + 1).ToString("D2");
+            var code = requestedCode ?? (Branches.Count + 1).ToString("D3");
             if (Branches.Any(b => b.Code == code))
             {
                 throw new ConflictException($"Branch code '{code}' already exists.", "DUPLICATE_BRANCH_CODE");
@@ -96,7 +96,7 @@ public sealed class BranchHandlersTests
 
         var created = await handler.HandleAsync(new CreateBranchRequest("Dhaka Main"));
 
-        created.Code.Should().Be("01");
+        created.Code.Should().Be("001");
         created.Name.Should().Be("Dhaka Main");
         cache.RemovedKeys.Should().Contain(BranchCacheKeys.AllBranches);
         cache.Store.Should().NotContainKey(BranchCacheKeys.AllBranches);
@@ -105,9 +105,9 @@ public sealed class BranchHandlersTests
     [Theory]
     [InlineData("", null)]
     [InlineData("   ", null)]
-    [InlineData("Dhaka", "00")]
-    [InlineData("Dhaka", "1")]
-    [InlineData("Dhaka", "XX")]
+    [InlineData("Dhaka", "000")]
+    [InlineData("Dhaka", "01")]
+    [InlineData("Dhaka", "XXX")]
     public async Task CreateBranchHandler_InvalidInput_ThrowsValidationException(string name, string? code)
     {
         var repo = new InMemoryBranchRepository();
@@ -135,12 +135,12 @@ public sealed class BranchHandlersTests
             new FakeClock(),
             NullLogger<CreateBranchHandler>.Instance);
 
-        await handler.HandleAsync(new CreateBranchRequest("Chattogram", "05"));
+        await handler.HandleAsync(new CreateBranchRequest("Chattogram", "005"));
 
         var dupNameAct = () => handler.HandleAsync(new CreateBranchRequest("chattogram"));
         await dupNameAct.Should().ThrowAsync<ConflictException>();
 
-        var dupCodeAct = () => handler.HandleAsync(new CreateBranchRequest("Sylhet", "05"));
+        var dupCodeAct = () => handler.HandleAsync(new CreateBranchRequest("Sylhet", "005"));
         await dupCodeAct.Should().ThrowAsync<ConflictException>();
     }
 
@@ -149,19 +149,19 @@ public sealed class BranchHandlersTests
     {
         var repo = new InMemoryBranchRepository();
         var cache = new FakeCacheService();
-        repo.Branches.Add(Branch.Create("01", "Dhaka Main", DateTimeOffset.UtcNow));
+        repo.Branches.Add(Branch.Create("001", "Dhaka Main", DateTimeOffset.UtcNow));
 
         var handler = new GetBranchesHandler(repo, cache, NullLogger<GetBranchesHandler>.Instance);
 
         // First call: cache miss -> hits DB and populates cache
         var first = await handler.HandleAsync();
-        first.Should().ContainSingle(b => b.Code == "01");
+        first.Should().ContainSingle(b => b.Code == "001");
         repo.GetAllCalls.Should().Be(1);
         cache.Store.Should().ContainKey(BranchCacheKeys.AllBranches);
 
         // Second call: cache hit -> does not query DB
         var second = await handler.HandleAsync();
-        second.Should().ContainSingle(b => b.Code == "01");
+        second.Should().ContainSingle(b => b.Code == "001");
         repo.GetAllCalls.Should().Be(1);
     }
 }

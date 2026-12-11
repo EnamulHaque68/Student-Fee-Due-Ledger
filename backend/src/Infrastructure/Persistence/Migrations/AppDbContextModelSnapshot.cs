@@ -30,8 +30,8 @@ namespace StudentFeeDueLedger.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(2)
-                        .HasColumnType("character varying(2)");
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -49,7 +49,7 @@ namespace StudentFeeDueLedger.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Branches", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Branches_Code_Format", "\"Code\" ~ '^[0-9]{2}$' AND \"Code\" <> '00'");
+                            t.HasCheckConstraint("CK_Branches_Code_Format", "\"Code\" ~ '^[0-9]{3}$' AND \"Code\" <> '000'");
                         });
                 });
 
@@ -68,7 +68,7 @@ namespace StudentFeeDueLedger.Infrastructure.Persistence.Migrations
 
                     b.ToTable("BranchReceiptCounters", null, t =>
                         {
-                            t.HasCheckConstraint("CK_BranchReceiptCounters_LastSequence_Bounds", "\"LastSequence\" >= 0 AND \"LastSequence\" <= 99999999");
+                            t.HasCheckConstraint("CK_BranchReceiptCounters_LastSequence_Bounds", "\"LastSequence\" >= 0 AND \"LastSequence\" <= 9999999");
                         });
                 });
 
@@ -147,6 +147,33 @@ namespace StudentFeeDueLedger.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Payments_ReceivedAt_NotFuture", "\"ReceivedAt\" <= \"CreatedAt\"");
                         });
+                });
+
+            modelBuilder.Entity("StudentFeeDueLedger.Domain.Entities.PaymentIdempotencyRecord", b =>
+                {
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("IdempotencyKey");
+
+                    b.HasIndex("PaymentId");
+
+                    b.ToTable("PaymentIdempotencyRecords", (string)null);
                 });
 
             modelBuilder.Entity("StudentFeeDueLedger.Domain.Entities.PaymentReversal", b =>
@@ -355,6 +382,17 @@ namespace StudentFeeDueLedger.Infrastructure.Persistence.Migrations
                     b.Navigation("Branch");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("StudentFeeDueLedger.Domain.Entities.PaymentIdempotencyRecord", b =>
+                {
+                    b.HasOne("StudentFeeDueLedger.Domain.Entities.Payment", "Payment")
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Payment");
                 });
 
             modelBuilder.Entity("StudentFeeDueLedger.Domain.Entities.PaymentReversal", b =>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { LoadingState } from '../../components/LoadingState';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
@@ -386,6 +387,11 @@ export function AdmissionForm() {
                 </tr>
               </tfoot>
             </table>
+          </div>
+          <div className="form-actions">
+            <Link to={`/students/${savedAdmission.id}`} className="btn-primary">
+              Go to Student Details &amp; Take Payment
+            </Link>
           </div>
         </section>
       )}

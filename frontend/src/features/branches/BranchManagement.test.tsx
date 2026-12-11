@@ -37,7 +37,7 @@ describe('BranchManagement', () => {
         headers: new Headers({ 'content-type': 'application/json' }),
         json: async () => ({
           id: '11111111-1111-1111-1111-111111111111',
-          code: '01',
+          code: '001',
           name: 'Dhaka Main',
           createdAt: '2026-12-11T01:00:00Z',
         }),
@@ -51,11 +51,11 @@ describe('BranchManagement', () => {
     fireEvent.click(screen.getByRole('button', { name: /Create Branch/i }));
 
     expect(
-      await screen.findByText(/Branch "Dhaka Main" \(Code 01\) created successfully/i),
+      await screen.findByText(/Branch "Dhaka Main" \(Code 001\) created successfully/i),
     ).toBeInTheDocument();
-    expect(screen.getByText('01XXXXXX' + 'XX')).toBeInTheDocument();
+    expect(screen.getByText('001XXXXXXX')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /Active Branch/i })).toHaveTextContent(
-      '[01] Dhaka Main',
+      '[001] Dhaka Main',
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -84,11 +84,11 @@ describe('BranchManagement', () => {
     await screen.findByText(/No branches have been added yet/i);
 
     fireEvent.change(screen.getByLabelText(/Branch Name/i), { target: { value: 'Dhaka Main' } });
-    fireEvent.change(screen.getByLabelText(/Branch Code/i), { target: { value: '00' } });
+    fireEvent.change(screen.getByLabelText(/Branch Code/i), { target: { value: '000' } });
     fireEvent.click(screen.getByRole('button', { name: /Create Branch/i }));
 
     expect(
-      await screen.findByText(/Branch code must be a two-digit number between 01 and 99/i),
+      await screen.findByText(/Branch code must be a three-digit number between 001 and 999/i),
     ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Branch Code/i), { target: { value: '' } });

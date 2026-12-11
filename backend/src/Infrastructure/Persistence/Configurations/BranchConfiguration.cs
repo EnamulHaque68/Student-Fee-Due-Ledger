@@ -12,13 +12,13 @@ public sealed class BranchConfiguration : IEntityTypeConfiguration<Branch>
         {
             t.HasCheckConstraint(
                 "CK_Branches_Code_Format",
-                "\"Code\" ~ '^[0-9]{2}$' AND \"Code\" <> '00'");
+                "\"Code\" ~ '^[0-9]{3}$' AND \"Code\" <> '000'");
         });
 
         builder.HasKey(b => b.Id);
 
         builder.Property(b => b.Code)
-            .HasMaxLength(2)
+            .HasMaxLength(3)
             .IsRequired();
 
         builder.Property(b => b.Name)

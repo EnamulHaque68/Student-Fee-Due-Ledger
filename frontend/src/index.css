@@ -348,3 +348,62 @@ body {
   background: #f1f5f9;
   border-top: 2px solid #cbd5e1;
 }
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.summary-tile {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.summary-tile strong {
+  font-size: 1.1rem;
+}
+
+.summary-due {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.receipt-card {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  max-width: 460px;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.receipt-header h3 {
+  margin: 0.25rem 0;
+  letter-spacing: 0.05em;
+}
+
+.receipt-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+
+.receipt-lines div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.receipt-lines dt {
+  font-weight: 600;
+}
+
+.receipt-lines dd {
+  margin: 0;
+}

@@ -26,10 +26,10 @@ public sealed class Branch
     public static Branch Create(string code, string name, DateTimeOffset createdAt, Guid? id = null)
     {
         var trimmedCode = code?.Trim() ?? string.Empty;
-        if (trimmedCode.Length != 2 || !trimmedCode.All(char.IsAsciiDigit) || trimmedCode == "00")
+        if (trimmedCode.Length != 3 || !trimmedCode.All(char.IsAsciiDigit) || trimmedCode == "000")
         {
             throw new ValidationDomainException(
-                "Branch code must be a two-digit number between 01 and 99.",
+                "Branch code must be a three-digit number between 001 and 999.",
                 "INVALID_BRANCH_CODE");
         }
 

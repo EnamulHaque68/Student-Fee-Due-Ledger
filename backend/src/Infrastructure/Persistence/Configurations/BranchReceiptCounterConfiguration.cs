@@ -12,7 +12,7 @@ public sealed class BranchReceiptCounterConfiguration : IEntityTypeConfiguration
         {
             t.HasCheckConstraint(
                 "CK_BranchReceiptCounters_LastSequence_Bounds",
-                "\"LastSequence\" >= 0 AND \"LastSequence\" <= 99999999");
+                "\"LastSequence\" >= 0 AND \"LastSequence\" <= 9999999");
         });
 
         builder.HasKey(c => c.BranchId);

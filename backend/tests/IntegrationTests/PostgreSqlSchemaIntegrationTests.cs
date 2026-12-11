@@ -83,7 +83,7 @@ public sealed class PostgreSqlSchemaIntegrationTests
         await using var tx = await db.Database.BeginTransactionAsync();
 
         var now = DateTimeOffset.UtcNow;
-        var branchCode = Random.Shared.Next(10, 99).ToString();
+        var branchCode = Random.Shared.Next(100, 999).ToString();
         var branch = Branch.Create(branchCode, $"Branch-{Guid.NewGuid():N}", now);
         var counter = BranchReceiptCounter.Initialize(branch.Id, now);
         var program = DomainProgram.Create($"Program-{Guid.NewGuid():N}", now);
@@ -145,7 +145,7 @@ public sealed class PostgreSqlSchemaIntegrationTests
         await using var tx = await db.Database.BeginTransactionAsync();
 
         var now = DateTimeOffset.UtcNow;
-        var branchCode = Random.Shared.Next(10, 99).ToString();
+        var branchCode = Random.Shared.Next(100, 999).ToString();
         var branch = Branch.Create(branchCode, $"Branch-{Guid.NewGuid():N}", now);
         var counter = BranchReceiptCounter.Initialize(branch.Id, now);
         var program = DomainProgram.Create($"Program-{Guid.NewGuid():N}", now);
@@ -209,7 +209,7 @@ public sealed class PostgreSqlSchemaIntegrationTests
         await using var tx = await db.Database.BeginTransactionAsync();
 
         var now = DateTimeOffset.UtcNow;
-        var branch = Branch.Create(Random.Shared.Next(10, 99).ToString(), $"Branch-{Guid.NewGuid():N}", now);
+        var branch = Branch.Create(Random.Shared.Next(100, 999).ToString(), $"Branch-{Guid.NewGuid():N}", now);
         var counter = BranchReceiptCounter.Initialize(branch.Id, now);
         var program = DomainProgram.Create($"Program-{Guid.NewGuid():N}", now);
         var course = Course.Create("Database", 8000, now);

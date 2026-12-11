@@ -107,9 +107,9 @@ public sealed class BranchRepository : IBranchRepository
 
     private static string AllocateNextAvailableCode(HashSet<string> usedCodes)
     {
-        for (var i = 1; i <= 99; i++)
+        for (var i = 1; i <= 999; i++)
         {
-            var candidate = i.ToString("D2");
+            var candidate = i.ToString("D3");
             if (!usedCodes.Contains(candidate))
             {
                 return candidate;
@@ -117,7 +117,7 @@ public sealed class BranchRepository : IBranchRepository
         }
 
         throw new BusinessRuleException(
-            "Maximum branch capacity (99 branches) has been reached for 2-digit receipt codes.",
+            "Maximum branch capacity (999 branches) has been reached for 3-digit receipt codes.",
             "BRANCH_CAPACITY_EXCEEDED");
     }
 }

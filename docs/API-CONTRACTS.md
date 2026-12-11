@@ -303,11 +303,12 @@ Retrieve complete student ledger including course-wise snapshot, payments, rever
 Collect a fee payment at the active branch counter with cross-instance student locking and gapless 10-digit receipt generation.
 
 - **Route Param:** `studentId` (`uuid`).
+- **Headers (`[PROPOSED]`):** Optional `Idempotency-Key` (`1..100` chars) to prevent duplicate committed payments on network retries.
 - **Request Body (`[PROPOSED]`):**
 ```json
 {
   "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "amount": 5000,
+  "amount": 10000,
   "receivedAt": "2026-12-11T08:00:00+06:00"
 }
 ```
@@ -316,24 +317,31 @@ Collect a fee payment at the active branch counter with cross-instance student l
   - `branchId`: Required valid existing branch UUID.
   - `amount`: Required integer whole Taka `> 0`.
   - `receivedAt`: If present, converted to UTC and MUST satisfy `receivedAtUtc <= utcNow`.
-  - Inside student row lock: `amount <= recomputedDue` (**HTTP 422** if violated).
+  - Inside student row lock: `amount <= recomputedDue` and `recomputedDue > 0` (**HTTP 422** if violated).
 - **Success Response — `201 Created` (`[PROPOSED]`):**
 ```json
 {
   "id": "p1...",
   "studentId": "s1...",
+  "studentName": "MD Enamul Haque",
   "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "branchName": "Dhaka Main",
-  "receiptNumber": "0100000001",
-  "amount": 5000,
+  "branchCode": "001",
+  "branchName": "Dhaka",
+  "receiptNumber": "0010000001",
+  "amount": 10000,
   "receivedAt": "2026-12-11T02:00:00Z",
-  "dueAfterPayment": 17950
+  "receivedAtDhakaDate": "11-12-2026",
+  "totalPayable": 15000,
+  "totalPaid": 10000,
+  "dueAfterPayment": 5000,
+  "instituteName": "Onnorokom Projukti"
 }
 ```
 - **Error Responses:**
   - `400 Bad Request` (invalid amount `<= 0` / non-integer / malformed timestamp)
   - `404 Not Found` (`studentId` or `branchId` not found)
-  - `422 Unprocessable Entity` **[PDF Mandatory]** (`amount > due`, or future `receivedAt`, or receipt capacity exhausted)
+  - `409 Conflict` (`Idempotency-Key` reused with a different payment payload)
+  - `422 Unprocessable Entity` **[PDF Mandatory]** (`amount > due`, `due == 0`, future `receivedAt`, or receipt capacity exhausted)
 
 ---
 

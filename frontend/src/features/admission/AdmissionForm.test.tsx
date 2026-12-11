@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BranchProvider } from '../branches/BranchContext';
 import { AdmissionForm } from './AdmissionForm';
@@ -81,9 +82,11 @@ describe('AdmissionForm', () => {
     });
 
     render(
-      <BranchProvider>
-        <AdmissionForm />
-      </BranchProvider>,
+      <MemoryRouter>
+        <BranchProvider>
+          <AdmissionForm />
+        </BranchProvider>
+      </MemoryRouter>,
     );
 
     expect(await screen.findByLabelText(/MidpointCourse/i)).toBeInTheDocument();
@@ -141,9 +144,11 @@ describe('AdmissionForm', () => {
     });
 
     render(
-      <BranchProvider>
-        <AdmissionForm />
-      </BranchProvider>,
+      <MemoryRouter>
+        <BranchProvider>
+          <AdmissionForm />
+        </BranchProvider>
+      </MemoryRouter>,
     );
 
     await screen.findByLabelText(/Frontend/i);
