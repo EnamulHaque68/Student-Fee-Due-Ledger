@@ -1,106 +1,115 @@
 # Architectural & Design Decisions (`DECISIONS.md`)
 
-**Client:** Onnorokom Projukti Limited  
-**Source of Truth:** `docs/assignment-brief.pdf` (Pages 1–4)  
-**Phase:** Phase 02 — System Architecture & Database Design
+**Project:** Student Fee & Due Ledger  
+**Client:** Onnorokom Projukti Limited
 
-> Per `docs/assignment-brief.pdf` (p.1 §1.1, p.1 §1.2, p.4 §1.7), where the specification leaves room for interpretation, every decision, its rationale, trade-offs, and production-scale considerations are documented here. Consequential decisions flagged with **[CONFIRM]** are presented for explicit user sign-off before Phase 03 implementation.
+> Canonical copy synced with root [DECISIONS.md](../DECISIONS.md).
 
 ---
 
-## DEC-01: 10-Digit Branch Receipt Structure (`3-digit branch + 7-digit sequence`) **[Updated Phase 08]**
-- **Brief Ambiguity:** PDF p.3 requires 10-digit, branch-identifiable, sequential, gapless receipts, without specifying how many digits encode the branch vs sequence.
-- **Decision:** Use **`BBB` (3 digits, `001`–`999`) + `SSSSSSS` (7 digits, `0000001`–`9999999`)**, e.g. `0010000001` (aligned with the Phase 08 receipt specification `0010000001`). `POST /branches` auto-assigns the next sequential code if omitted, or validates an optional explicit 3-digit code (`001`–`999`).
+## DEC-01: 10-Digit Branch Receipt Structure (`3-digit branch + 7-digit sequence`)
+
+- **Context:** Receipts must be 10 digits, uniquely identify the collecting branch, and remain sequential and gapless per branch.
+- **Decision:** Format receipts as **`BBB` (3-digit branch code `001`–`999`) + `SSSSSSS` (7-digit sequence `0000001`–`9999999`)**, e.g., `0010000001`. `POST /branches` auto-assigns the next sequential code if omitted, or validates an explicit 3-digit numeric code (`001`–`999`).
 - **Alternatives Considered:** `2-digit branch (01–99) + 8-digit sequence (00000001–99999999)`.
-- **Trade-off:** `3+7` supports up to 999 branches and 9,999,999 receipts per branch, matching the `0010000001` receipt format.
-- **Production Change:** If a single high-volume branch approaches 10M receipts, migrate to a 12-digit receipt format if policy permits.
+- **Trade-off:** Supports up to 999 branches and 9,999,999 receipts per branch while matching the required `0010000001` receipt format.
+- **Production Change:** If a high-volume branch approaches 10 million receipts, expand the schema/format length or roll over per fiscal series with policy approval.
 
 ---
 
 ## DEC-02: Gapless Receipt Counter via `BranchReceiptCounters` Row Lock (Not PostgreSQL `SEQUENCE`)
-- **Brief Requirement:** Zero skipped receipt numbers even under concurrency or failed transactions.
-- **Decision:** Store per-branch sequence state in `BranchReceiptCounters(BranchId, LastSequence, UpdatedAt)` and increment via transactional `UPDATE ... RETURNING "LastSequence"` **after** validating student lock, `receivedAt`, and `amount <= due`.
-- **Alternatives Considered:** PostgreSQL `SEQUENCE` (`nextval()`), Redis `INCR`, or `MAX(ReceiptNumber) + 1`.
-- **Trade-off:** A `BranchReceiptCounters` row lock serializes final receipt issuance within a single branch, slightly limiting per-branch receipt commit concurrency compared to lock-free `SEQUENCE`. However, because the counter lock is acquired at the very end of the transaction and held only for microseconds, a single branch easily sustains hundreds of payments/minute while guaranteeing **zero gaps** on rollback.
-- **Production Change:** Monitor `BranchReceiptCounters` lock wait metrics; keep transactions strictly free of external I/O.
+
+- **Context:** Ordinary PostgreSQL `SEQUENCE` (`nextval()`) increments outside transaction rollback boundaries, leaving gaps whenever a payment transaction fails (e.g., `422` overpayment or future `receivedAt`).
+- **Decision:** Store per-branch sequence state in `BranchReceiptCounters("BranchId", "LastSequence", "UpdatedAt")` and execute transactional `UPDATE "BranchReceiptCounters" SET "LastSequence" = "LastSequence" + 1 ... RETURNING "LastSequence"` **only after** acquiring the student lock and validating `receivedAt` and `amount <= due`.
+- **Alternatives Considered:** PostgreSQL `SEQUENCE`, Redis `INCR`, or `MAX("ReceiptNumber") + 1` table scans.
+- **Trade-off:** Serializes final receipt number issuance per branch inside PostgreSQL for the microsecond duration of the trailing `UPDATE` + `INSERT`, while guaranteeing **zero gaps** on transaction rollback and **zero duplicates** across instances (`UX_Payments_ReceiptNumber`).
+- **Production Change:** Keep transactions free of external network I/O and monitor lock wait duration on `BranchReceiptCounters`.
 
 ---
 
-## DEC-03: Course-Wise Discount Allocation via Largest Remainder Method **[CONFIRM]**
-- **Brief Ambiguity:** PDF p.2 requires displaying *course-wise fee, discount, and payable* upon admission save, while PDF p.3 defines `totalDiscount = round(totalFee * discountPercent / 100)` (`MidpointAwayFromZero`, whole Taka). Independent per-course rounding can differ from `totalDiscount` by ±1+ Taka.
-- **Decision:** Compute authoritative `totalDiscount` from `totalFee` using `MidpointRounding.AwayFromZero`, then allocate whole-Taka discounts across selected courses using the **Largest Remainder (Hamilton) Method** (`(remainder DESC, CourseId ASC)`), ensuring `SUM(courseDiscounts) == totalDiscount` and `SUM(coursePayables) == totalPayable`.
-- **Alternatives Considered:** Independent per-course rounding (violates PDF p.3 total discount rule) or displaying only total discount (violates PDF p.2 course-wise discount UI).
-- **Trade-off:** Two identically priced courses with `.5` remainder receive e.g. `158` and `157` instead of both `158`, which is mathematically required so the invoice lines sum exactly to the total.
+## DEC-03: Course-Wise Discount Allocation via Largest Remainder Method
+
+- **Context:** Admission displays course-wise fee, discount, and payable while total rounded discount follows `round(totalFee * discountPercent / 100)` (`MidpointRounding.AwayFromZero`). Independent per-course rounding can diverge from total rounded discount by ±1+ Taka.
+- **Decision:** Compute authoritative `totalDiscount` on `totalFee` using `MidpointRounding.AwayFromZero`, then allocate integer discounts across selected courses using the **Largest Remainder (Hamilton) Method** ordered deterministically by `(remainder DESC, CourseId ASC)` in `FeeCalculator`.
+- **Alternatives Considered:** Rounding each course individually (violates total discount formula) or displaying only lump-sum discount.
+- **Trade-off:** Guarantees `SUM(courseDiscounts) == totalDiscount`, `SUM(coursePayables) == totalPayable`, and deterministic server/preview parity.
 
 ---
 
-## DEC-04: Cross-Instance Concurrency via PostgreSQL `READ COMMITTED` + `FOR UPDATE` Lock Ordering
-- **Brief Requirement:** Multiple backend instances run concurrently; prevent concurrent overpayment and concurrent payment/reversal races on the same student.
-- **Decision:** Acquire `SELECT ... FOR UPDATE` on `Students` first inside PostgreSQL `READ COMMITTED` transactions for **both** `RecordPayment` and `ReversePayment`, recompute `due = TotalPayable - SUM(non-reversed payments)` inside the lock, and enforce canonical lock order `Students -> Payments -> BranchReceiptCounters`.
-- **Alternatives Considered:** `SERIALIZABLE` isolation (causes `40001` retry storms under load), Redis distributed locks (Redlock adds failure modes if lease expires mid-DB-commit), or optimistic concurrency `RowVersion` (causes frequent HTTP 409 retries for cashiers instead of clean queueing).
-- **Trade-off:** Concurrent requests for the *same* student serialize at the DB row level (a single student rarely has >2 simultaneous cashiers), while requests for *different* students run fully in parallel.
+## DEC-04: Cross-Instance Concurrency via PostgreSQL `READ COMMITTED` + Canonical `FOR UPDATE` Lock Ordering
+
+- **Context:** Multiple API instances run behind a load balancer; in-memory `.NET` locks (`lock`, `SemaphoreSlim`) do not coordinate across processes.
+- **Decision:** Both `PaymentRepository.RecordPaymentAsync` and `ReversalRepository.ReversePaymentAsync` run inside PostgreSQL `READ COMMITTED` transactions acquiring exclusive row locks in canonical order: **`Students` -> `Payments` -> `BranchReceiptCounters`**. Remaining due (`TotalPayable - SUM(non-reversed payments)`) and reversal existence are re-read inside the lock.
+- **Alternatives Considered:** `SERIALIZABLE` isolation (`40001` retry storms), Redis Redlock (distributed clock/lease-expiry split-brain risk), or optimistic concurrency (`RowVersion` causing frequent user-facing `409` retries).
+- **Trade-off:** Requests targeting the same student serialize cleanly in PostgreSQL while payments for distinct students execute concurrently across instances, deadlock-free.
 
 ---
 
-## DEC-05: What Is Stored in Redis (Catalogs & Closed Past-Day Reports Only) **[CONFIRM]**
-- **Brief Requirement:** *"Redis-এ কী রাখবেন, সেটা আপনার সিদ্ধান্ত। কারণ DECISIONS.md-এ লিখুন।"*
-- **Decision:** Cache ONLY:
-  1. `ledger:branches:all` (TTL 10m, invalidated on `POST /branches`)
-  2. `ledger:programs:all` (TTL 10m, invalidated on `POST /programs` & `PATCH /courses/{courseId}`)
-  3. `ledger:collections:{branchId}:{yyyy-MM-dd}` **strictly for past closed `Asia/Dhaka` dates** (`date < todayDhaka`, TTL 60m; never changes once the day ends per PDF p.3).
-- **What Is NEVER Cached in Redis:** Student `due`, `totalPaid`, student ledgers, current-day collection reports, or receipt counters.
-- **Rationale & Trade-off:** Caching mutable balances introduces stale-read overpayment hazards across instances. Caching read-heavy catalog data and immutable historical reports accelerates UI navigation & reporting with zero financial risk, and degrades gracefully to PostgreSQL if Redis drops.
-- **Production Change:** In multi-region/high-read scale, add Redis Sentinel/Cluster and optional pub/sub key-invalidation notifications; keep PostgreSQL as financial source of truth.
+## DEC-05: Redis Caching Scope & Financial Safety Policy
+
+- **Decision — What Is Cached in Redis:**
+  1. `ledger:branches:all` — Branch lookup catalog (10-minute TTL; invalidated on `POST /branches`).
+  2. `ledger:programs:all` — Programs and current course fee catalog (10-minute TTL; invalidated on `POST /programs` and `PATCH /courses/{courseId}`).
+  3. `ledger:collections:{branchId}:{yyyy-MM-dd}` — Past closed `Asia/Dhaka` collection reports (`date < todayDhaka`, 60-minute TTL). Invalidated in `RecordPaymentHandler` (for the payment's `receivedAt` Dhaka date) and `ReversePaymentHandler` (for the original payment's `receivedAt` Dhaka date, since `IsReversed` on historical payment rows reflects reversal status) to prevent staleness from backdated `receivedAt` entries or subsequent reversals.
+- **What Is NEVER Cached in Redis:** Student balances (`due`, `totalPaid`), active student ledger details, current-day (`todayDhaka`) collection reports, receipt counters, or authoritative catalog fees during admission (`StudentAdmissionRepository` always reads PostgreSQL directly).
+- **Resilience:** `RedisCacheService` catches Redis exceptions so cache outages degrade safely to PostgreSQL without breaking writes or accuracy.
 
 ---
 
-## DEC-06: Requiring `branchId` on `POST /students` (Admission Branch) **[CONFIRM]**
-- **Brief Ambiguity:** Students can pay at any branch, and Bonus 1 asks for *"একটা branch-এ ভর্তি হওয়া সব student-এর মোট due"* (total due of students admitted in a branch).
-- **Decision:** Include `branchId` (`AdmissionBranchId`) in `POST /students`, automatically populated in the React UI from the cashier's active branch dropdown.
-- **Trade-off:** Enables both Bonus Branch Due Report and admission-branch auditing while preserving cross-branch payment capability (`Payments.BranchId` is independent of `Students.AdmissionBranchId`).
+## DEC-06: Requiring Admission Branch (`branchId`) on `POST /students`
+
+- **Decision:** Require `branchId` (`AdmissionBranchId`) on `POST /students`, automatically populated in React from the global topbar cashier branch dropdown.
+- **Trade-off:** Preserves full cross-branch payment flexibility (`Payments.BranchId` is independent of `Students.AdmissionBranchId`) while recording admission branch ownership for audit and reporting.
 
 ---
 
 ## DEC-07: Lightweight CQRS Without MediatR
-- **Decision:** Separate `Commands/` and `Queries/` handlers in `Application` without third-party mediator libraries.
-- **Trade-off:** Slightly more explicit DI registrations in `AddApplication()`, in exchange for transparent stack traces, zero reflection overhead, and strict compile-time dependency clarity.
+
+- **Decision:** Separate command and query handler interfaces/classes directly in `Application` and register them explicitly in `AddApplication()`.
+- **Trade-off:** Clear stack traces, zero reflection/dispatch overhead, and simple unit testing.
 
 ---
 
-## DEC-08: `Courses` + `ProgramCourses` Normalization Alongside `PATCH /courses/{courseId}`
-- **Decision:** `Courses` stores `Id`, `Name`, `CurrentFee`; `ProgramCourses` joins `Programs` and `Courses` (`PK(ProgramId, CourseId)`), and `StudentCourses` has a composite FK `(ProgramId, CourseId) -> ProgramCourses(ProgramId, CourseId)`.
-- **Rationale:** Satisfies normalized 3NF schema design, enforces at the PostgreSQL level that students can only enroll in courses belonging to their program, and keeps `PATCH /courses/{courseId}` clean and direct.
+## DEC-08: Normalized `Courses` + `ProgramCourses` Schema
+
+- **Decision:** Keep `Courses(Id, Name, CurrentFee, CreatedAt, UpdatedAt)`, join table `ProgramCourses(ProgramId, CourseId)`, and enforce composite FK `(ProgramId, CourseId) -> ProgramCourses(ProgramId, CourseId)` on `StudentCourses`.
+- **Rationale:** Satisfies 3NF normalization, enforces at the PostgreSQL level that admitted students can only select courses belonging to their program, and supports direct `PATCH /courses/{courseId}` updates without touching historical `StudentCourses` snapshots.
 
 ---
 
-## DEC-09: Whole-Taka `bigint` Storage & Computed `Due`
-- **Decision:** Store all Taka amounts as PostgreSQL `bigint` (`Int64`), compute `due` dynamically inside transactions/queries from `TotalPayable - SUM(non-reversed payments)` rather than storing a mutable `Due` column on `Students`.
-- **Rationale:** Prevents denormalization drift between `Students`, `Payments`, and `PaymentReversals`.
-- **Production Change:** At multi-million-row scale, add an indexed materialized summary or `Payments(StudentId)` covering index; for tens/hundreds of thousands of records, indexed aggregation is sub-millisecond.
+## DEC-09: Whole-Taka `bigint` Storage & Derived `Due`
+
+- **Decision:** Store all monetary quantities as PostgreSQL `bigint` (`Int64`) integers and compute `due` dynamically inside transactions/queries from `TotalPayable - SUM(non-reversed payments)` instead of maintaining a mutable `Students.Due` column.
+- **Rationale:** Eliminates denormalization drift between `Students`, `Payments`, and `PaymentReversals`.
+- **Production Change:** Indexed aggregates (`IX_Payments_StudentId_ReceivedAt`, `UX_PaymentReversals_PaymentId`) keep queries fast; at multi-million-row scale, partition historical tables or maintain a transactionally updated summary if needed.
 
 ---
 
-## DEC-10: Error Handling, Future `receivedAt`, and Idempotency
+## DEC-10: Error Semantics, Future `receivedAt` Handling, and Idempotency
+
 - **Decision:**
-  - `receivedAt > utcNow` returns **`422 Unprocessable Entity`** (domain rule violation alongside `amount > due`), while malformed payloads/discount scale > 2 return **`400 Bad Request`** (RFC 7807 `ProblemDetails`).
-  - Frontend prevents rapid double-clicks with synchronous `useRef` + `isSubmitting` button locks.
-  - **[Updated Phase 08]:** Added `PaymentIdempotencyRecords` PostgreSQL table supporting optional `Idempotency-Key` headers on `POST /students/{studentId}/payments` so network-retry duplicates return the original `PaymentReceiptDto` without double-charging or consuming another receipt number.
+  - Invalid request schemas, zero/negative whole-Taka amounts, or invalid discount precision (`> 2` decimals or outside `0`–`100`) return **`400 Bad Request`** (RFC 7807 `ProblemDetails`).
+  - Overpayment (`amount > due` or `due <= 0`) and future `receivedAt > UtcNow` return **`422 Unprocessable Entity`**.
+  - Duplicate reversal, duplicate branch name/code, duplicate program name, or `Idempotency-Key` payload mismatch return **`409 Conflict`**.
+  - `PaymentIdempotencyRecords` persists optional `Idempotency-Key` headers paired with a SHA-256 request hash so network retries return the original receipt without double-charging or consuming another receipt serial.
 
 ---
 
-## DEC-11: Optional Bonus Scope **[CONFIRM]**
-- **Decision Designed:** Phase 2 includes contracts and schema support for **Bonus 1** (`GET /branches/{branchId}/due-report`) and **Bonus 2** (load test script + README results). Please confirm whether to build both bonus features alongside the mandatory core in Phases 07/11/12.
+## DEC-11: Bonus Scope Disposition
+
+- **Decision:** Delivered mandatory core scope (5 UI screens, 11 APIs, PostgreSQL row-locking concurrency, gapless 10-digit receipts, reversals, `Asia/Dhaka` reporting) plus the reproducible concurrency/load benchmark script (`scripts/load-test.mjs`) for Bonus 2.
+- **Deferred:** Bonus 1 (Branch program-wise due summary report endpoint/UI) was intentionally deferred out of mandatory scope. Execution of `scripts/load-test.mjs` and PostgreSQL integration tests requires configuring `.env` with live PostgreSQL and Redis credentials.
 
 ---
 
 ## DEC-12: Advisory Lock for Cross-Instance Branch Code Allocation (`POST /branches`)
-- **Problem:** When multiple backend instances concurrently execute `POST /branches` without an explicit `code`, reading existing codes and picking the next `01`–`99` slot without serialization would cause race-condition `UX_Branches_Code` failures.
-- **Decision (Phase 05):** Acquire PostgreSQL `SELECT pg_advisory_xact_lock(1001)` inside the `CreateWithCounterAsync` transaction before querying used codes and inserting `Branch` + `BranchReceiptCounter`.
-- **Trade-off:** Branch creation is infrequent admin setup, so serializing branch creation via a transaction-scoped advisory lock has zero runtime impact on payment throughput while guaranteeing conflict-free auto-assigned branch codes across all instances.
+
+- **Decision:** Acquire transaction-scoped PostgreSQL advisory lock `SELECT pg_advisory_xact_lock(1001);` inside `BranchRepository.CreateWithCounterAsync` before querying existing branch codes and inserting `Branch` + `BranchReceiptCounter`.
+- **Trade-off:** Serializes rare admin branch setup across instances to prevent auto-assigned code races while keeping payment processing unaffected.
 
 ---
 
-## DEC-13: Program Name + Optional Batch Composition (`POST /programs`)
-- **Context:** Phase 06 asks for Program Name + Batch Information while keeping the approved `Programs` table (`Id`, `Name`, `CreatedAt`) and PDF p.1 example `"Web Development - Spring 2027 Batch"`.
-- **Decision (Phase 06):** Accept optional `batch` alongside `name` on `CreateProgramRequest` (and separate inputs on the Setup UI). When `batch` is provided, compose `"{name} - {batch}"` cleanly into `Programs.Name` (validated <= 150 chars and unique case-insensitively).
-- **Trade-off:** Avoids unnecessary schema migration while preserving both structured batch entry in the UI and clean API compatibility when callers pass full `name` directly.
+## DEC-13: Program Name & Batch Composition (`POST /programs`)
+
+- **Decision:** `CreateProgramRequest` accepts required `name` plus optional `batch` (e.g., `"Web Development"` + `"Spring 2027 Batch"`), composed cleanly as `"{name} - {batch}"` in `Programs.Name` (`<= 150` chars, unique case-insensitively).
+- **Trade-off:** Preserves schema stability while providing structured batch input on the Setup screen and clean API ergonomics.
