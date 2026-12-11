@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
+using StudentFeeDueLedger.Infrastructure.Configuration;
 
 namespace StudentFeeDueLedger.Infrastructure.HealthChecks;
 
@@ -10,7 +11,10 @@ public sealed class PostgreSqlHealthCheck : IHealthCheck
 
     public PostgreSqlHealthCheck(IConfiguration configuration)
     {
-        _connectionString = configuration.GetConnectionString("PostgreSQL");
+        var raw = configuration.GetConnectionString("PostgreSQL");
+        _connectionString = string.IsNullOrWhiteSpace(raw)
+            ? raw
+            : CloudConnectionStringParser.NormalizePostgresConnectionString(raw);
     }
 
     public async Task<HealthCheckResult> CheckHealthAsync(

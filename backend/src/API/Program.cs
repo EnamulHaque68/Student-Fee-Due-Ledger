@@ -1,17 +1,25 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using StudentFeeDueLedger.API.Configuration;
 using StudentFeeDueLedger.API.Health;
 using StudentFeeDueLedger.API.Middleware;
 using StudentFeeDueLedger.Application;
 using StudentFeeDueLedger.Infrastructure;
+using StudentFeeDueLedger.Infrastructure.Persistence;
 
 DotEnvLoader.LoadIfPresent(Directory.GetCurrentDirectory());
 
 var builder = WebApplication.CreateBuilder(args);
 
-if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) &&
-    string.IsNullOrWhiteSpace(builder.Configuration["Urls"]))
+var explicitUrls = Environment.GetEnvironmentVariable("ASPNETCORE_URLS");
+var cloudPort = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(cloudPort) && string.IsNullOrWhiteSpace(explicitUrls))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{cloudPort.Trim()}");
+}
+else if (string.IsNullOrWhiteSpace(explicitUrls) &&
+         string.IsNullOrWhiteSpace(builder.Configuration["Urls"]))
 {
     builder.WebHost.UseUrls("http://localhost:8080");
 }
@@ -39,8 +47,21 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-    ?? new[] { "http://localhost:5173" };
+var configuredArrayOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+var csvOrigins = (builder.Configuration["CORS_ALLOWED_ORIGINS"] ?? string.Empty)
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+var allowedOrigins = configuredArrayOrigins
+    .Concat(csvOrigins)
+    .Select(o => o.Trim().TrimEnd('/'))
+    .Where(o => !string.IsNullOrWhiteSpace(o))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+if (allowedOrigins.Length == 0)
+{
+    allowedOrigins = new[] { "http://localhost:5173" };
+}
 
 builder.Services.AddCors(options =>
 {
@@ -57,9 +78,17 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
+if (string.Equals(app.Configuration["AUTO_MIGRATE"], "true", StringComparison.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await dbContext.Database.MigrateAsync();
+}
+
 app.UseExceptionHandler();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() ||
+    string.Equals(app.Configuration["ENABLE_SWAGGER"], "true", StringComparison.OrdinalIgnoreCase))
 {
     app.UseSwagger();
     app.UseSwaggerUI(options =>

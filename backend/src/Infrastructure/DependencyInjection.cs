@@ -10,6 +10,7 @@ using StudentFeeDueLedger.Application.Payments;
 using StudentFeeDueLedger.Application.Programs;
 using StudentFeeDueLedger.Application.Students;
 using StudentFeeDueLedger.Infrastructure.Caching;
+using StudentFeeDueLedger.Infrastructure.Configuration;
 using StudentFeeDueLedger.Infrastructure.HealthChecks;
 using StudentFeeDueLedger.Infrastructure.Persistence;
 using StudentFeeDueLedger.Infrastructure.Persistence.Repositories;
@@ -23,22 +24,21 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var postgresConnectionString = configuration.GetConnectionString("PostgreSQL");
-        if (string.IsNullOrWhiteSpace(postgresConnectionString))
+        var rawPostgresConnectionString = configuration.GetConnectionString("PostgreSQL");
+        if (string.IsNullOrWhiteSpace(rawPostgresConnectionString))
         {
             throw new InvalidOperationException(
                 "ConnectionStrings:PostgreSQL must be configured via environment variable or appsettings.");
         }
+
+        var postgresConnectionString = CloudConnectionStringParser.NormalizePostgresConnectionString(rawPostgresConnectionString);
 
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(postgresConnectionString, npgsql =>
                 npgsql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
 
         var redisConnectionString = configuration.GetConnectionString("Redis") ?? "localhost:6379,abortConnect=false";
-        var redisOptions = ConfigurationOptions.Parse(redisConnectionString, ignoreUnknown: true);
-        redisOptions.AbortOnConnectFail = false;
-        redisOptions.ConnectTimeout = 2000;
-        redisOptions.SyncTimeout = 2000;
+        var redisOptions = CloudConnectionStringParser.ParseRedisConfiguration(redisConnectionString);
 
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisOptions));
         services.AddSingleton<ICacheService, RedisCacheService>();

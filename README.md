@@ -155,12 +155,13 @@ With `.env` configured, PostgreSQL + Redis running, and the API listening at `ht
 BASE_URL=http://localhost:8080 CONCURRENCY=20 node scripts/load-test.mjs
 ```
 
-> **Verification Note:** Unit tests (69/69), `/health/live` & Swagger API verification, and all frontend checks/tests (19/19 across 10 files) were verified locally. Running the 14 PostgreSQL integration/concurrency tests and `scripts/load-test.mjs` requires an environment with `.env` PostgreSQL credentials and Redis running (Docker/Redis and local PostgreSQL credentials were not configured in the local test environment). See [docs/TEST-REPORT.md](docs/TEST-REPORT.md) and [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md) for complete evidence.
+> **Verification Note:** Unit tests (69/69), `/health/live` & cloud connection parser tests (5/5), Swagger API verification, and all frontend checks/tests (20/20 across 10 files) were verified locally. Running the 14 PostgreSQL integration/concurrency tests and `scripts/load-test.mjs` requires an environment with `.env` PostgreSQL credentials and Redis running (Docker/Redis and local PostgreSQL credentials were not configured in the local test environment). See [docs/TEST-REPORT.md](docs/TEST-REPORT.md) and [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md) for complete evidence.
 
 ---
 
 ## Further Documentation
 
+- [docs/FREE-DEPLOYMENT.md](docs/FREE-DEPLOYMENT.md) — Deploy 100% free ($0/month) via Neon, Upstash, Render, and Vercel
 - [DECISIONS.md](DECISIONS.md) — Architectural, concurrency, receipt, caching & bonus scope decisions
 - [AI_USAGE.md](AI_USAGE.md) — AI collaboration & verification log
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Clean Architecture layering
