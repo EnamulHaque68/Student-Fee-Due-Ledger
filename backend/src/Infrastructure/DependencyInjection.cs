@@ -5,6 +5,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using StackExchange.Redis;
 using StudentFeeDueLedger.Application.Branches;
 using StudentFeeDueLedger.Application.Common.Interfaces;
+using StudentFeeDueLedger.Application.Programs;
 using StudentFeeDueLedger.Infrastructure.Caching;
 using StudentFeeDueLedger.Infrastructure.HealthChecks;
 using StudentFeeDueLedger.Infrastructure.Persistence;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddSingleton<ICacheService, RedisCacheService>();
         services.AddSingleton<IDateTimeProvider, BangladeshDateTimeProvider>();
         services.AddScoped<IBranchRepository, BranchRepository>();
+        services.AddScoped<IProgramRepository, ProgramRepository>();
 
         services.AddHealthChecks()
             .AddCheck<PostgreSqlHealthCheck>("postgresql", failureStatus: HealthStatus.Unhealthy, tags: new[] { "ready", "db" })

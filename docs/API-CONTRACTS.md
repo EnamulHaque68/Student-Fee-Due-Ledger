@@ -86,7 +86,8 @@ Create a program together with its constituent courses and initial whole-Taka fe
 - **Request Body (`[PROPOSED]`):**
 ```json
 {
-  "name": "Web Development - Spring 2027 Batch",
+  "name": "Web Development",
+  "batch": "Spring 2027 Batch",
   "courses": [
     { "name": "Frontend", "fee": 12000 },
     { "name": "Backend", "fee": 15000 },
@@ -94,6 +95,7 @@ Create a program together with its constituent courses and initial whole-Taka fe
   ]
 }
 ```
+  *(Note: `batch` is optional; if provided, server combines into `"{name} - {batch}"` matching the brief's example `"Web Development - Spring 2027 Batch"`.)*
 - **Validation:**
   - `name`: Required, trimmed length `1..150`, unique (case-insensitive).
   - `courses`: Required, `Count >= 1`; each course `name` required (`1..150`), no duplicate course names within the request (case-insensitive); each `fee` must be an integer `> 0` (whole Taka).
@@ -111,11 +113,14 @@ Create a program together with its constituent courses and initial whole-Taka fe
 }
 ```
 - **Error Responses:** `400 Bad Request` (validation / non-integer fee), `409 Conflict` (duplicate program name).
+- **Implementation Notes (Phase 06):** Persisted atomically in a PostgreSQL `READ COMMITTED` transaction (`Programs`, `Courses`, `ProgramCourses`) and invalidates Redis key `ledger:programs:all` after commit.
 
 ---
 
 ### API 4: `GET /programs`
 Retrieve all programs with their courses and current fees.
+
+- **Caching (Phase 06):** Read-through Redis cache (`ledger:programs:all`, TTL 10 minutes) with automatic fallback to PostgreSQL on Redis unavailability.
 
 - **Success Response — `200 OK` (`[PROPOSED]`):**
 ```json
@@ -155,6 +160,7 @@ Update a course's current fee for future admissions only.
 }
 ```
 - **Error Responses:** `400 Bad Request` (invalid fee), `404 Not Found` (`courseId` not found).
+- **Implementation Notes (Phase 06):** Updates `Courses.CurrentFee` and `Courses.UpdatedAt` only (never modifies `StudentCourses` or `Students` fee snapshots), and invalidates Redis key `ledger:programs:all`.
 
 ---
 

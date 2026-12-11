@@ -1,4 +1,5 @@
 import { BranchManagement } from '../features/branches/BranchManagement';
+import { ProgramManagement } from '../features/programs/ProgramManagement';
 
 export function SetupPage() {
   return (
@@ -6,12 +7,13 @@ export function SetupPage() {
       <section className="card">
         <h2>Setup (Admin)</h2>
         <p className="muted">
-          Manage training institute branches below. Program &amp; course setup and course fee
-          updates will be added in Phase 06.
+          Configure training institute branches, create programs with courses, and update current
+          course fees for future admissions.
         </p>
       </section>
 
       <BranchManagement />
+      <ProgramManagement />
     </div>
   );
 }

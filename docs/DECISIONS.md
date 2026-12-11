@@ -97,3 +97,10 @@
 - **Problem:** When multiple backend instances concurrently execute `POST /branches` without an explicit `code`, reading existing codes and picking the next `01`–`99` slot without serialization would cause race-condition `UX_Branches_Code` failures.
 - **Decision (Phase 05):** Acquire PostgreSQL `SELECT pg_advisory_xact_lock(1001)` inside the `CreateWithCounterAsync` transaction before querying used codes and inserting `Branch` + `BranchReceiptCounter`.
 - **Trade-off:** Branch creation is infrequent admin setup, so serializing branch creation via a transaction-scoped advisory lock has zero runtime impact on payment throughput while guaranteeing conflict-free auto-assigned branch codes across all instances.
+
+---
+
+## DEC-13: Program Name + Optional Batch Composition (`POST /programs`)
+- **Context:** Phase 06 asks for Program Name + Batch Information while keeping the approved `Programs` table (`Id`, `Name`, `CreatedAt`) and PDF p.1 example `"Web Development - Spring 2027 Batch"`.
+- **Decision (Phase 06):** Accept optional `batch` alongside `name` on `CreateProgramRequest` (and separate inputs on the Setup UI). When `batch` is provided, compose `"{name} - {batch}"` cleanly into `Programs.Name` (validated <= 150 chars and unique case-insensitively).
+- **Trade-off:** Avoids unnecessary schema migration while preserving both structured batch entry in the UI and clean API compatibility when callers pass full `name` directly.

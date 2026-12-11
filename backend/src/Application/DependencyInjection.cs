@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using StudentFeeDueLedger.Application.Branches;
+using StudentFeeDueLedger.Application.Programs;
 
 namespace StudentFeeDueLedger.Application;
 
@@ -12,6 +13,10 @@ public static class DependencyInjection
 
         services.AddScoped<ICreateBranchHandler, CreateBranchHandler>();
         services.AddScoped<IGetBranchesHandler, GetBranchesHandler>();
+
+        services.AddScoped<ICreateProgramHandler, CreateProgramHandler>();
+        services.AddScoped<IGetProgramsHandler, GetProgramsHandler>();
+        services.AddScoped<IUpdateCourseFeeHandler, UpdateCourseFeeHandler>();
 
         return services;
     }
