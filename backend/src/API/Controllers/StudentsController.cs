@@ -9,17 +9,30 @@ namespace StudentFeeDueLedger.API.Controllers;
 public sealed class StudentsController : ControllerBase
 {
     private readonly IAdmitStudentHandler _admitStudentHandler;
+    private readonly IGetStudentsHandler _getStudentsHandler;
     private readonly IGetStudentDetailsHandler _getStudentDetailsHandler;
     private readonly IRecordPaymentHandler _recordPaymentHandler;
 
     public StudentsController(
         IAdmitStudentHandler admitStudentHandler,
+        IGetStudentsHandler getStudentsHandler,
         IGetStudentDetailsHandler getStudentDetailsHandler,
         IRecordPaymentHandler recordPaymentHandler)
     {
         _admitStudentHandler = admitStudentHandler;
+        _getStudentsHandler = getStudentsHandler;
         _getStudentDetailsHandler = getStudentDetailsHandler;
         _recordPaymentHandler = recordPaymentHandler;
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<StudentListItemDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<StudentListItemDto>>> GetAll(
+        [FromQuery] string? search,
+        CancellationToken cancellationToken)
+    {
+        var students = await _getStudentsHandler.HandleAsync(search, cancellationToken);
+        return Ok(students);
     }
 
     [HttpPost]

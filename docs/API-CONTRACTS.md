@@ -77,6 +77,7 @@ Retrieve all branches ordered by `code` ascending.
   }
 ]
 ```
+- **Implementation Notes (Phase 10):** Single-query SQL projection computing `TotalPaid` from non-reversed payments (`p.Reversal == null`) without N+1 queries; supports case-insensitive `ILIKE` filtering on `Name` and `Mobile`.
 
 ---
 
@@ -135,6 +136,7 @@ Retrieve all programs with their courses and current fees.
   }
 ]
 ```
+- **Implementation Notes (Phase 10):** Single-query SQL projection computing `TotalPaid` from non-reversed payments (`p.Reversal == null`) without N+1 queries; supports case-insensitive `ILIKE` filtering on `Name` and `Mobile`.
 
 ---
 
@@ -247,6 +249,7 @@ List all students with their program, total payable, total paid, and due. Suppor
   }
 ]
 ```
+- **Implementation Notes (Phase 10):** Single-query SQL projection computing `TotalPaid` from non-reversed payments (`p.Reversal == null`) without N+1 queries; supports case-insensitive `ILIKE` filtering on `Name` and `Mobile`.
 
 ---
 
@@ -392,7 +395,7 @@ Retrieve daily collection report for `branchId` on the specified `Asia/Dhaka` (`
 {
   "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
   "branchName": "Dhaka Main",
-  "branchCode": "01",
+  "branchCode": "001",
   "date": "2026-12-11",
   "timezone": "Asia/Dhaka",
   "grossCollection": 15000,
@@ -403,19 +406,20 @@ Retrieve daily collection report for `branchId` on the specified `Asia/Dhaka` (`
   "payments": [
     {
       "paymentId": "p1...",
-      "receiptNumber": "0100000001",
+      "receiptNumber": "0010000001",
       "studentId": "s1...",
       "studentName": "Tariqul Islam",
       "studentMobile": "01711000111",
       "amount": 5000,
-      "receivedAt": "2026-12-11T02:00:00Z"
+      "receivedAt": "2026-12-11T02:00:00Z",
+      "isReversed": true
     }
   ],
   "reversals": [
     {
       "reversalId": "r1...",
       "paymentId": "p1...",
-      "receiptNumber": "0100000001",
+      "receiptNumber": "0010000001",
       "studentId": "s1...",
       "studentName": "Tariqul Islam",
       "amount": 5000,
@@ -427,6 +431,7 @@ Retrieve daily collection report for `branchId` on the specified `Asia/Dhaka` (`
 }
 ```
 - **Error Responses:** `400 Bad Request` (invalid/missing `date`), `404 Not Found` (`branchId` not found).
+- **Implementation Notes (Phase 10):** Evaluates exact `Asia/Dhaka` (`UTC+6`) half-open day window `[startUtc, endUtc)`, attributes reversals strictly by `Payment.BranchId` and `ReversedAt`, and caches closed historical dates (`date < todayDhaka`) in Redis (`ledger:collections:{branchId}:{date}`, TTL 60m) while always querying today live.
 
 ---
 

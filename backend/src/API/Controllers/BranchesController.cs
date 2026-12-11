@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using StudentFeeDueLedger.Application.Branches;
+using StudentFeeDueLedger.Application.Collections;
 
 namespace StudentFeeDueLedger.API.Controllers;
 
@@ -9,13 +10,16 @@ public sealed class BranchesController : ControllerBase
 {
     private readonly ICreateBranchHandler _createBranchHandler;
     private readonly IGetBranchesHandler _getBranchesHandler;
+    private readonly IGetDailyCollectionHandler _getDailyCollectionHandler;
 
     public BranchesController(
         ICreateBranchHandler createBranchHandler,
-        IGetBranchesHandler getBranchesHandler)
+        IGetBranchesHandler getBranchesHandler,
+        IGetDailyCollectionHandler getDailyCollectionHandler)
     {
         _createBranchHandler = createBranchHandler;
         _getBranchesHandler = getBranchesHandler;
+        _getDailyCollectionHandler = getDailyCollectionHandler;
     }
 
     [HttpGet]
@@ -37,5 +41,18 @@ public sealed class BranchesController : ControllerBase
     {
         var created = await _createBranchHandler.HandleAsync(request, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, created);
+    }
+
+    [HttpGet("{branchId:guid}/collections")]
+    [ProducesResponseType(typeof(DailyCollectionReportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DailyCollectionReportDto>> GetDailyCollections(
+        [FromRoute] Guid branchId,
+        [FromQuery] string? date,
+        CancellationToken cancellationToken)
+    {
+        var report = await _getDailyCollectionHandler.HandleAsync(branchId, date, cancellationToken);
+        return Ok(report);
     }
 }
