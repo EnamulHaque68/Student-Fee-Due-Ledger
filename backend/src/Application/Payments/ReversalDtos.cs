@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace StudentFeeDueLedger.Application.Payments;
 
 public sealed record ReversePaymentRequest(
@@ -14,4 +16,5 @@ public sealed record PaymentReversalDto(
     long Amount,
     string Reason,
     DateTimeOffset ReversedAt,
-    long StudentDueAfterReversal);
+    long StudentDueAfterReversal,
+    [property: JsonIgnore] DateTimeOffset? OriginalReceivedAt = null);

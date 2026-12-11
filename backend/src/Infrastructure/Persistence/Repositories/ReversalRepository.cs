@@ -88,7 +88,8 @@ public sealed class ReversalRepository : IReversalRepository
             lockedPayment.Amount,
             reversal.Reason,
             reversal.ReversedAt,
-            lockedStudentTotalPayable - totalPaidAfterReversal);
+            lockedStudentTotalPayable - totalPaidAfterReversal,
+            lockedPayment.ReceivedAt);
     }
 
     private static async Task<long?> LockStudentTotalPayableAsync(
@@ -114,7 +115,8 @@ public sealed class ReversalRepository : IReversalRepository
         string BranchCode,
         string BranchName,
         string ReceiptNumber,
-        long Amount)?> LockPaymentRowAsync(
+        long Amount,
+        DateTimeOffset ReceivedAt)?> LockPaymentRowAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         Guid paymentId,
@@ -122,7 +124,7 @@ public sealed class ReversalRepository : IReversalRepository
     {
         await using var cmd = new NpgsqlCommand(
             """
-            SELECT p."Id", p."StudentId", p."BranchId", b."Code", b."Name", p."ReceiptNumber", p."Amount"
+            SELECT p."Id", p."StudentId", p."BranchId", b."Code", b."Name", p."ReceiptNumber", p."Amount", p."ReceivedAt"
             FROM "Payments" p
             INNER JOIN "Branches" b ON b."Id" = p."BranchId"
             WHERE p."Id" = @paymentId
@@ -145,7 +147,8 @@ public sealed class ReversalRepository : IReversalRepository
             reader.GetString(3),
             reader.GetString(4),
             reader.GetString(5),
-            reader.GetInt64(6));
+            reader.GetInt64(6),
+            reader.GetFieldValue<DateTimeOffset>(7));
     }
 
     private static async Task<bool> ReversalExistsAsync(

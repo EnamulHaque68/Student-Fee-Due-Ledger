@@ -123,6 +123,14 @@ public sealed class PaymentsEndpointAndConcurrencyTests
                 new RecordPaymentRequest(branchId.Value, 1000, DateTimeOffset.UtcNow.AddHours(1)));
             futureRes.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 
+            // Counter must remain at 0 after failed 400 and 422 attempts
+            using (var checkScope1 = factory.Services.CreateScope())
+            {
+                var db1 = checkScope1.ServiceProvider.GetRequiredService<AppDbContext>();
+                var counterAfterFailures = await db1.BranchReceiptCounters.SingleAsync(c => c.BranchId == branchId.Value);
+                counterAfterFailures.LastSequence.Should().Be(0);
+            }
+
             // 3. Normal payment with Idempotency-Key -> 201 and 001...0000001 format
             var idempKey = $"key-{Guid.NewGuid():N}";
             using var req1 = new HttpRequestMessage(HttpMethod.Post, $"/students/{studentId}/payments")
@@ -153,6 +161,13 @@ public sealed class PaymentsEndpointAndConcurrencyTests
                 $"/students/{studentId}/payments",
                 new RecordPaymentRequest(branchId.Value, 6000));
             overRes.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+            using (var checkScope2 = factory.Services.CreateScope())
+            {
+                var db2 = checkScope2.ServiceProvider.GetRequiredService<AppDbContext>();
+                var counterAfterOverpay = await db2.BranchReceiptCounters.SingleAsync(c => c.BranchId == branchId.Value);
+                counterAfterOverpay.LastSequence.Should().Be(1);
+            }
 
             // 6. Exact remaining due payment with explicit past receivedAt -> 201 and gapless #2
             var pastReceivedAt = DateTimeOffset.UtcNow.AddMinutes(-30);
@@ -276,6 +291,75 @@ public sealed class PaymentsEndpointAndConcurrencyTests
             s1Details.TotalPaid.Should().Be(5000);
             s2Details!.Due.Should().Be(0);
             s2Details.TotalPaid.Should().Be(5000);
+        }
+        finally
+        {
+            await CleanupAsync(instanceA, studentIds, branchId, programId, courseIds);
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentPaymentsAcrossTenDifferentStudents_SerializeBranchCountersWithoutGapsOrDeadlocks()
+    {
+        var connectionString = GetTestConnectionString();
+        await using var instanceA = CreateFactory(connectionString);
+        await using var instanceB = CreateFactory(connectionString);
+
+        using (var scope = instanceA.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.Database.MigrateAsync();
+        }
+
+        using var clientA = instanceA.CreateClient();
+        using var clientB = instanceB.CreateClient();
+
+        Guid? branchId = null;
+        Guid? programId = null;
+        var courseIds = new List<Guid>();
+        var studentIds = new List<Guid>();
+
+        try
+        {
+            var branchRes = await clientA.PostAsJsonAsync("/branches", new CreateBranchRequest($"MultiStu-{Guid.NewGuid():N}"));
+            var branch = await branchRes.Content.ReadFromJsonAsync<BranchDto>();
+            branchId = branch!.Id;
+
+            var progRes = await clientA.PostAsJsonAsync("/programs", new CreateProgramRequest(
+                $"MultiProg-{Guid.NewGuid():N}",
+                [new CreateProgramCourseItem("Track", 3000)]));
+            var prog = await progRes.Content.ReadFromJsonAsync<ProgramDto>();
+            programId = prog!.Id;
+            courseIds.AddRange(prog.Courses.Select(c => c.Id));
+
+            for (var i = 0; i < 10; i++)
+            {
+                var admRes = await clientA.PostAsJsonAsync("/students", new AdmitStudentRequest(
+                    branchId.Value, $"Student {i + 1}", $"018550000{i:D2}", programId.Value, courseIds, 0m));
+                admRes.StatusCode.Should().Be(HttpStatusCode.Created);
+                var admitted = await admRes.Content.ReadFromJsonAsync<StudentAdmissionDto>();
+                studentIds.Add(admitted!.Id);
+            }
+
+            var payTasks = studentIds.Select((sid, idx) =>
+            {
+                var client = idx % 2 == 0 ? clientA : clientB;
+                return client.PostAsJsonAsync($"/students/{sid}/payments", new RecordPaymentRequest(branchId.Value, 3000));
+            }).ToList();
+
+            var responses = await Task.WhenAll(payTasks);
+            responses.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.Created);
+
+            var receipts = new List<string>();
+            foreach (var r in responses)
+            {
+                var dto = await r.Content.ReadFromJsonAsync<PaymentReceiptDto>();
+                dto!.DueAfterPayment.Should().Be(0);
+                receipts.Add(dto.ReceiptNumber);
+            }
+
+            receipts.Should().OnlyHaveUniqueItems();
+            receipts.Should().BeEquivalentTo(Enumerable.Range(1, 10).Select(n => $"{branch.Code}{n:D7}"));
         }
         finally
         {

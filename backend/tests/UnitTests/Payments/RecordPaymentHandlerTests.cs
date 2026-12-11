@@ -119,6 +119,18 @@ public sealed class RecordPaymentHandlerTests
         repo.CallCount.Should().Be(0);
     }
 
+    private sealed class RecordingCacheService : ICacheService
+    {
+        public List<string> RemovedKeys { get; } = [];
+        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) => Task.FromResult<T?>(default);
+        public Task SetAsync<T>(string key, T value, TimeSpan ttl, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
+        {
+            RemovedKeys.Add(key);
+            return Task.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task HandleAsync_OverpaymentOrZeroDue_ThrowsOverpaymentExceptionAndPreservesSequence()
     {
@@ -136,5 +148,24 @@ public sealed class RecordPaymentHandlerTests
         await act.Should().ThrowAsync<OverpaymentException>()
             .Where(e => e.HttpStatusCode == 422);
         repo.Sequence.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task HandleAsync_InvalidatesDailyCollectionCacheForReceivedDhakaDate()
+    {
+        var repo = new FakePaymentRepository { RemainingDue = 10000 };
+        var cache = new RecordingCacheService();
+        var branchId = Guid.NewGuid();
+        var handler = new RecordPaymentHandler(
+            repo,
+            new RecordPaymentRequestValidator(),
+            new FakeClock(),
+            NullLogger<RecordPaymentHandler>.Instance,
+            cache);
+
+        var yesterdayDhaka = new DateTimeOffset(2026, 12, 10, 22, 0, 0, TimeSpan.FromHours(6));
+        await handler.HandleAsync(Guid.NewGuid(), new RecordPaymentRequest(branchId, 2500, yesterdayDhaka));
+
+        cache.RemovedKeys.Should().ContainSingle($"ledger:collections:{branchId:D}:2026-12-10");
     }
 }

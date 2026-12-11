@@ -21,6 +21,8 @@ public sealed class ReversePaymentHandlerTests
         public HashSet<Guid> ReversedPayments { get; } = [];
         public int Calls { get; private set; }
 
+        public Func<Guid, string, DateTimeOffset, PaymentReversalDto>? CustomResult { get; set; }
+
         public Task<PaymentReversalDto> ReversePaymentAsync(
             Guid paymentId,
             string reason,
@@ -36,6 +38,11 @@ public sealed class ReversePaymentHandlerTests
             if (!ReversedPayments.Add(paymentId))
             {
                 throw new DuplicateReversalException(paymentId);
+            }
+
+            if (CustomResult is not null)
+            {
+                return Task.FromResult(CustomResult(paymentId, reason, reversedAt));
             }
 
             return Task.FromResult(new PaymentReversalDto(
@@ -110,6 +117,18 @@ public sealed class ReversePaymentHandlerTests
             .Where(e => e.HttpStatusCode == 404);
     }
 
+    private sealed class RecordingCacheService : ICacheService
+    {
+        public List<string> RemovedKeys { get; } = [];
+        public Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default) => Task.FromResult<T?>(default);
+        public Task SetAsync<T>(string key, T value, TimeSpan ttl, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task RemoveAsync(string key, CancellationToken cancellationToken = default)
+        {
+            RemovedKeys.Add(key);
+            return Task.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task HandleAsync_DuplicateReversal_ThrowsDuplicateReversalExceptionWithHttp409()
     {
@@ -127,5 +146,41 @@ public sealed class ReversePaymentHandlerTests
 
         await duplicateAct.Should().ThrowAsync<DuplicateReversalException>()
             .Where(e => e.HttpStatusCode == 409 && e.ErrorCode == "PAYMENT_ALREADY_REVERSED");
+    }
+
+    [Fact]
+    public async Task HandleAsync_InvalidatesCachedReportForOriginalPaymentDhakaDate()
+    {
+        var paymentId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var cache = new RecordingCacheService();
+        var repo = new FakeReversalRepository
+        {
+            CustomResult = (id, reason, reversedAt) => new PaymentReversalDto(
+                Guid.NewGuid(),
+                id,
+                Guid.NewGuid(),
+                branchId,
+                "001",
+                "Dhaka",
+                "0010000001",
+                5000,
+                reason,
+                reversedAt,
+                5000,
+                new DateTimeOffset(2026, 12, 9, 20, 0, 0, TimeSpan.FromHours(6)))
+        };
+        repo.KnownPayments.Add(paymentId);
+
+        var handler = new ReversePaymentHandler(
+            repo,
+            new ReversePaymentRequestValidator(),
+            new FakeClock(),
+            NullLogger<ReversePaymentHandler>.Instance,
+            cache);
+
+        await handler.HandleAsync(paymentId, new ReversePaymentRequest("Wrong amount"));
+
+        cache.RemovedKeys.Should().ContainSingle($"ledger:collections:{branchId:D}:2026-12-09");
     }
 }
