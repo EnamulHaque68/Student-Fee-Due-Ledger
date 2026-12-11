@@ -1,15 +1,12 @@
 # Database & Financial Design — Student Fee & Due Ledger
 
-**Client:** Onnorokom Projukti Limited  
-**Source of Truth:** `docs/assignment-brief.pdf` (Pages 1–4), `docs/REQUIREMENTS.md`  
-**Phase:** Phase 02 — System Architecture & Database Design  
 **Database Engine:** PostgreSQL 16+
 
 ---
 
-## 1. Schema Principles (Task 2)
+## 1. Schema Principles
 
-1. **Normalized 3NF Schema:** Strictly models the 9 core tables (`Branches`, `Programs`, `Courses`, `ProgramCourses`, `Students`, `StudentCourses`, `Payments`, `PaymentReversals`, `BranchReceiptCounters`). No extra tables are added unnecessarily; optional `IdempotencyRecords` is evaluated in `DECISIONS.md` and omitted to keep core schema lean unless explicitly requested.
+1. **Normalized 3NF Schema:** Models the core domain tables (`Branches`, `Programs`, `Courses`, `ProgramCourses`, `Students`, `StudentCourses`, `Payments`, `PaymentReversals`, `BranchReceiptCounters`) plus `PaymentIdempotencyRecords` for network-retry payment idempotency.
 2. **Primary Keys:** `uuid` (generated in app via `Guid.NewGuid()` / `Guid.CreateVersion7()`) for all business entities (`Branches`, `Programs`, `Courses`, `Students`, `StudentCourses`, `Payments`, `PaymentReversals`) so keys are unguessable and multi-instance friendly; `BranchReceiptCounters` uses `BranchId` (`uuid`) as both PK and FK (1:1 with `Branches`).
 3. **Whole-Taka Monetary Storage:** All Taka columns use `bigint` (`Int64` in C#) so individual fees, payments, and aggregated branch collection sums are guaranteed exact whole Taka and immune to 32-bit integer overflow (`2.14B`).
 4. **Immutable Ledger & Delete Restrictions:** Every foreign key uses `ON DELETE RESTRICT`. Financial entities (`Students`, `StudentCourses`, `Payments`, `PaymentReversals`, `BranchReceiptCounters`) are never deleted; updates to `Payments` amount/receipt/branch/receivedAt are forbidden by application design and DB rules.
@@ -177,7 +174,7 @@ Transactional per-branch counter table replacing PostgreSQL `SEQUENCE` to ensure
 
 ---
 
-## 3. Financial Calculation & Course-Wise Allocation Design (Task 3)
+## 3. Financial Calculation & Course-Wise Allocation Design
 
 ### 3.1 Whole-Taka & Discount Validation
 - **Money Type:** `long` (`Int64`) in C# Domain/Application; `bigint` in PostgreSQL. Zero floating-point (`float`/`double`) usage anywhere in financial code.
@@ -187,18 +184,18 @@ Transactional per-branch counter table replacing PostgreSQL `SEQUENCE` to ensure
   - Scale check: `decimal.Round(discountPercent, 2) == discountPercent` (rejects `12.345` with `400 Bad Request`).
 
 ### 3.2 Total Discount Rounding (`MidpointAwayFromZero`)
-Per PDF p.3 §1.5:
+Using integer-backed `decimal` arithmetic and `MidpointRounding.AwayFromZero`:
 ```csharp
 long totalFee = selectedCourses.Sum(c => c.Fee);
 decimal rawTotalDiscount = (totalFee * discountPercent) / 100m;
 long totalDiscount = (long)Math.Round(rawTotalDiscount, 0, MidpointRounding.AwayFromZero);
 long totalPayable = totalFee - totalDiscount;
 ```
-**Verification against brief example:**  
-If `totalFee = 875` and `discountPercent = 10`: `875 * 10 / 100m = 87.5m` -> `Math.Round(87.5m, 0, MidpointRounding.AwayFromZero) = 88`. Matches PDF example (`৮৭.৫ থেকে ৮৮`).
+**Midpoint Rounding Example:**  
+If `totalFee = 875` and `discountPercent = 10`: `875 * 10 / 100m = 87.5m` -> `Math.Round(87.5m, 0, MidpointRounding.AwayFromZero) = 88`.
 
 ### 3.3 Course-Wise Discount Allocation (Largest Remainder / Hamilton Method)
-PDF p.2 §1.3 requires showing **course-wise fee, discount, and payable** after saving admission. Rounding each course independently can violate `SUM(courseDiscounts) == totalDiscount`. We enforce exact reconciliation using the **Largest Remainder Method**:
+Student admission and details views present a **course-wise fee, discount, and payable** breakdown. Rounding each course independently can violate `SUM(courseDiscounts) == totalDiscount`. We enforce exact reconciliation using the **Largest Remainder Method**:
 
 1. For each selected course $i \in \{1 \dots k\}$ (ordered deterministically by `CourseId ASC` for remainder tie-breaking):
    - $\text{exact}_i = \frac{\text{fee}_i \times \text{discountPercent}}{100}$ (in `decimal`)

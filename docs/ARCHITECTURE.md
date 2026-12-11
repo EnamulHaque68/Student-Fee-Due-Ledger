@@ -1,12 +1,11 @@
 # System Architecture — Student Fee & Due Ledger
 
-**Client:** Onnorokom Projukti Limited  
-**Source of Truth:** `docs/assignment-brief.pdf` (Pages 1–4), `docs/REQUIREMENTS.md`  
-**Phase:** Phase 02 — System Architecture & Database Design
+**Backend:** .NET 8 (Clean Architecture, EF Core, Npgsql, StackExchange.Redis)  
+**Frontend:** React 18, TypeScript, Vite, Tailwind CSS
 
 ---
 
-## 1. Clean Architecture & Dependency Direction (Task 1)
+## 1. Clean Architecture & Dependency Direction
 
 The backend (`backend/`) follows **Clean Architecture** targeting **.NET 8+** (`ASP.NET Core`), structured into four core assemblies plus dedicated test projects:
 
@@ -70,7 +69,7 @@ The backend (`backend/`) follows **Clean Architecture** targeting **.NET 8+** (`
 - **Concurrency/Rejection Logging:** `Warning` logs on HTTP `422` overpayment rejections and `409` duplicate reversal rejections.
 
 ### Global Error Handling
-Centralized `GlobalExceptionHandler : IExceptionHandler` converts unhandled and domain exceptions into consistent RFC 7807 `ProblemDetails` JSON with a human-readable `detail` message (required by PDF p.3 §1.5 so UI never shows blank pages or raw stack traces):
+Centralized `GlobalExceptionHandler : IExceptionHandler` converts unhandled and domain exceptions into consistent RFC 7807 `ProblemDetails` JSON with a human-readable `detail` message so the UI never shows blank pages or raw stack traces:
 
 | Exception Type | HTTP Status | Error Code (`extensions.code`) |
 |---|---|---|
@@ -85,7 +84,7 @@ Centralized `GlobalExceptionHandler : IExceptionHandler` converts unhandled and 
 
 ---
 
-## 4. `Asia/Dhaka` Business-Date & Reporting Design (Task 7)
+## 4. `Asia/Dhaka` Business-Date & Reporting Design
 
 ### Timezone Resolution
 - Bangladesh Standard Time (`Asia/Dhaka`) is fixed at `UTC+6` (no DST).
@@ -113,7 +112,7 @@ Centralized `GlobalExceptionHandler : IExceptionHandler` converts unhandled and 
 
 ---
 
-## 5. Redis Caching Design (Task 9)
+## 5. Redis Caching Design
 
 ### Core Invariant
 > **NEVER cache authoritative student balances (`totalPaid`, `due`), payment lists, or `BranchReceiptCounters` in Redis.** All financial mutations and due calculations MUST read/lock directly from PostgreSQL.
@@ -124,7 +123,7 @@ Centralized `GlobalExceptionHandler : IExceptionHandler` converts unhandled and 
 |---|---|---|---|---|
 | `ledger:branches:all` | Serialized list of branches (`GET /branches`) | `10 min` | Delete key on `POST /branches` | Read on every page load by top branch dropdown; rarely changes. |
 | `ledger:programs:all` | Serialized programs + courses + current fees (`GET /programs`) | `10 min` | Delete key on `POST /programs` and `PATCH /courses/{courseId}` | Read heavily during admission & setup; small payload; strictly invalidated on fee/program changes. |
-| `ledger:collections:{branchId}:{yyyy-MM-dd}` | Daily collection report DTO **ONLY when `date < currentDhakaDate`** | `60 min` | Never changes once Dhaka day has closed! | Per PDF p.3 §1.5, historical daily collection reports never change even if payments are reversed later; past-day reports are immutable snapshots ideal for caching. Today's (`>= currentDhakaDate`) report is NEVER cached so live cash reconciliation is always real-time. |
+| `ledger:collections:{branchId}:{yyyy-MM-dd}` | Daily collection report DTO **ONLY when `date < currentDhakaDate`** | `60 min` | Never changes once Dhaka day has closed! | Historical daily collection reports never change even if payments are reversed later; past-day reports are immutable snapshots ideal for caching. Today's (`>= currentDhakaDate`) report is never cached so live cash reconciliation is always real-time. |
 
 ### Resilience & Graceful Degradation
 - Wrap Redis `GET`/`SET`/`DEL` calls in a safe `ICacheService` with short timeouts (`500ms`) and `try/catch` warning logs: if Redis is temporarily unavailable, reads seamlessly fall back to PostgreSQL without failing financial operations.
@@ -132,49 +131,39 @@ Centralized `GlobalExceptionHandler : IExceptionHandler` converts unhandled and 
 
 ---
 
-## 6. Frontend Architecture (Task 10)
+## 6. Frontend Architecture
 
-- **Stack:** React 18+, TypeScript, Vite (`frontend/`), React Router (`react-router-dom`), Tailwind CSS (or clean minimal CSS module/component library for fast, accessible UI).
+- **Stack:** React 18+, TypeScript, Vite (`frontend/`), React Router (`react-router-dom`), Tailwind CSS, shadcn/ui, TanStack Query, React Hook Form + Zod.
 - **Environment Variable:** `VITE_API_BASE_URL` (default `http://localhost:8080`).
 
 ### Directory Structure (`frontend/src/`)
 ```
 src/
-├── api/
-│   ├── client.ts          # Typed fetch wrapper, ProblemDetails error parser, base URL from VITE_API_BASE_URL
-│   ├── branchesApi.ts
-│   ├── programsApi.ts
-│   ├── studentsApi.ts
-│   ├── paymentsApi.ts
-│   └── collectionsApi.ts
-├── context/
-│   └── BranchContext.tsx  # Holds branches list & activeBranchId (persisted in localStorage, defaulted on load)
-├── utils/
-│   ├── dhakaTime.ts       # Intl.DateTimeFormat('en-GB'/'en-CA', { timeZone: 'Asia/Dhaka' }), todayDhakaDate()
-│   └── currency.ts        # Whole-Taka BDT formatter (৳ 15,000)
-├── components/
-│   ├── Layout.tsx         # Persistent top bar: navigation links + Active Branch Dropdown
-│   ├── ErrorAlert.tsx     # User-friendly error banner (handles network/422/409/400)
-│   ├── LoadingState.tsx
-│   └── ReversalModal.tsx  # Mandatory reason input + double-click disabled Confirm button
-├── pages/
-│   ├── SetupPage.tsx           # Screen 1: Create Branch, Create Program+Courses, Update Course Fee
-│   ├── AdmissionPage.tsx       # Screen 2: Student Admission + post-save course-wise breakdown
-│   ├── StudentListPage.tsx     # Screen 3: All students, search by name/mobile, payable/paid/due
-│   ├── StudentDetailsPage.tsx  # Screen 4: Ledger breakdown, Take Payment ("টাকা নাও"), Reverse button
-│   ├── DailyCollectionPage.tsx # Screen 5: Branch + Dhaka date report (gross, reversals, net)
-│   └── BranchDueReportPage.tsx # Bonus Screen: Program-wise due report per branch
-└── App.tsx                     # Routes & global React ErrorBoundary (prevents blank page crashes)
+├── components/           # Shared layout/UI primitives, ErrorBoundary, ErrorAlert, LoadingState
+│   └── ui/               # Reusable shadcn/ui primitives (button, card, dialog, input, select, table, etc.)
+├── features/             # Feature modules (API wrappers, types, hooks, forms, and tests)
+│   ├── admission/        # AdmissionForm + live whole-taka fee preview
+│   ├── branches/         # BranchContext (active cashier branch persisted in localStorage) + setup UI
+│   ├── collections/      # DailyCollection API types + tests
+│   ├── payments/         # PaymentForm, PaymentReceiptCard, ReversalModal
+│   ├── programs/         # ProgramForm, ProgramList, usePrograms
+│   └── students/         # Student list API + tests
+├── hooks/                # useAsyncAction, useHealthCheck
+├── layouts/              # MainLayout (collapsible sidebar, top bar, active cashier branch selector)
+├── lib/                  # queryClient, Tailwind class helpers
+├── pages/                # Route pages: Overview, Setup, Admission, StudentList, StudentDetailsHub, StudentDetails, DailyCollection
+├── services/             # apiClient.ts (ProblemDetails parser), healthService.ts
+└── utils/                # dhakaTime.ts (Intl Asia/Dhaka), currency.ts (whole-taka BDT), env.ts
 ```
 
 ### Routing Map
-- `/` -> redirects to `/students` (or `/admission`)
-- `/setup` -> `SetupPage` (Screen 1)
-- `/admission` -> `AdmissionPage` (Screen 2)
-- `/students` -> `StudentListPage` (Screen 3)
-- `/students/:studentId` -> `StudentDetailsPage` (Screen 4)
-- `/collections` -> `DailyCollectionPage` (Screen 5)
-- `/due-report` -> `BranchDueReportPage` (Bonus)
+- `/` -> `OverviewPage` (Operational overview derived from branches, programs, students, and daily collection APIs)
+- `/setup` -> `SetupPage` (Branch, Program, and Course fee management)
+- `/admission` -> `AdmissionPage` (Student Admission + course-wise fee/discount breakdown)
+- `/students` -> `StudentListPage` (Searchable student ledger table by name or mobile)
+- `/student-details` -> `StudentDetailsHubPage` (Quick student lookup jump-off view)
+- `/students/:studentId` -> `StudentDetailsPage` (Course snapshots, Take Payment form, Reverse Payment modal, printable 10-digit receipt)
+- `/collections` -> `DailyCollectionPage` (Branch + `Asia/Dhaka` date report: gross, reversals, net)
 
 ### Double-Submit & Error-Handling Mechanics
 - Every mutating action (`Take Payment`, `Reverse`, `Admit Student`, `Create Branch`, etc.) uses both React `isSubmitting` state AND a synchronous `useRef<boolean>` guard so two rapid clicks within the same render frame send **only 1 HTTP request**.
@@ -182,12 +171,12 @@ src/
 
 ---
 
-## 7. Test Design & Requirement Mapping (Task 11)
+## 7. Test Strategy
 
-| Test Layer | Tooling | Target Requirements & Scenarios |
+| Test Layer | Tooling | Coverage Scope |
 |---|---|---|
-| **Unit Tests** (`StudentFeeLedger.Domain.Tests`) | xUnit, FluentAssertions | - `REQ-FIN-001..003`: Whole-Taka enforcement, `discountPercent` bounds (`0..100`, max 2 decimals), `MidpointAwayFromZero` (`87.5 -> 88`), Largest Remainder course discount allocation invariance (`SUM(courseDiscount) == totalDiscount`).<br>- `REQ-FIN-005`: Due formula.<br>- `REQ-FIN-011`: `Asia/Dhaka` `DateOnly -> [startUtc, endUtc)` boundaries & future `receivedAt` rejection. |
-| **Integration Tests** (`StudentFeeLedger.IntegrationTests`) | xUnit, `WebApplicationFactory`, Testcontainers (PostgreSQL + Redis) | - `REQ-API-001..011`: Full HTTP contract tests for all 11 APIs + Bonus API.<br>- `REQ-FIN-004`: Post-admission `PATCH /courses/{id}` leaves earlier student snapshots untouched.<br>- `REQ-FIN-007..008`: Reversal returns `409` on second attempt; receipt number preserved & never reused.<br>- `REQ-FIN-010`: Payment at Branch A Day 1, Reversal on Day 2 (with Branch B context) updates Day 2 Branch A only; Day 1 unchanged.<br>- `REQ-NFR-004`: Redis catalog cache hit, invalidation on write, and past-day collection caching. |
-| **Concurrency Tests** (`StudentFeeLedger.ConcurrencyTests`) | xUnit + Testcontainers PostgreSQL + **2 simultaneous API host instances** | - `REQ-FIN-006` & `REQ-FIN-012`: 20 concurrent payment requests across 2 API instances on one student with `due = 5000` (e.g., 1000 each) -> **exactly 5 succeed (`201`), 15 return `422`**, final `due == 0`.<br>- `REQ-FIN-009`: 50 concurrent payments on same branch mixed with intentional `422` failures -> **zero receipt gaps, zero duplicates**, exact contiguous 10-digit sequence.<br>- `REQ-FIN-007`: 10 concurrent reversal requests on same payment -> **exactly 1 succeeds, 9 return `409`**. |
-| **Frontend / UI Tests** | Vitest + React Testing Library + Playwright | - `REQ-UI-008`: Rapid double-click on `"টাকা নাও"` and `"Reverse"` sends exactly 1 POST.<br>- `REQ-UI-009`: Browser mocked to `UTC` and `America/New_York` still formats all dates/times in `Asia/Dhaka`.<br>- `REQ-UI-010`: Network down / `422` / `409` shows clear banner, never blank page. |
-| **Load Test (Bonus)** | k6 / NBomber script | - `REQ-BON-002`: High-concurrency admission + payment burst simulation against running API + PostgreSQL + Redis, plus post-run SQL gap/overpayment audit check. |
+| **Domain & Application Unit Tests** (`UnitTests`) | xUnit, FluentAssertions | Whole-Taka enforcement, `discountPercent` bounds (`0..100`, max 2 decimals), `MidpointAwayFromZero` (`87.5 -> 88`), Largest Remainder course discount allocation (`SUM(courseDiscount) == totalDiscount`), due calculation, and `Asia/Dhaka` `[startUtc, endUtc)` boundaries. |
+| **API & PostgreSQL Integration Tests** (`IntegrationTests`) | xUnit, `WebApplicationFactory`, Npgsql | Full HTTP contracts across all 11 APIs, post-admission `PATCH /courses/{id}` snapshot immutability, single reversal constraint (`409`), cross-branch/next-day reversal attribution, and health checks. |
+| **PostgreSQL Concurrency Tests** (`IntegrationTests`) | xUnit + concurrent Npgsql connections | Parallel payment attempts against one student row (`422` overpayment protection), concurrent branch receipt generation (`0` gaps, `0` duplicates), and simultaneous reversal races (`1` succeeds, others `409`). |
+| **Frontend Component & UI Tests** | Vitest, React Testing Library | Rapid double-click prevention on payment/reversal forms, `Asia/Dhaka` formatting independent of browser timezone, and error/loading/empty states. |
+| **Load Verification** | Node script ([`load-test.mjs`](../scripts/load-test.mjs)) | High-concurrency admission and payment bursts against running API + PostgreSQL + Redis, plus post-run balance and receipt checks. |

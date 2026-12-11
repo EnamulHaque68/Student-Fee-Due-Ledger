@@ -1,12 +1,8 @@
 # Gapless 10-Digit Branch Receipt Design — Student Fee & Due Ledger
 
-**Client:** Onnorokom Projukti Limited  
-**Source of Truth:** `docs/assignment-brief.pdf` (Page 3 §1.5), `docs/REQUIREMENTS.md`  
-**Phase:** Phase 02 — System Architecture & Database Design
-
 ---
 
-## 1. Mandatory Requirements (PDF Page 3 §1.5)
+## 1. Receipt Guarantees
 
 1. **Exact Length:** Every receipt number is **exactly 10 digits**.
 2. **Branch Identifiable:** Reading the receipt number reveals which branch issued it.

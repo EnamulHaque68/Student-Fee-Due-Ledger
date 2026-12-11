@@ -1,8 +1,6 @@
 # Entity-Relationship Diagram — Student Fee & Due Ledger
 
-**Client:** Onnorokom Projukti Limited  
-**Source of Truth:** `docs/assignment-brief.pdf` (Pages 1–4), `docs/DATABASE-DESIGN.md`  
-**Phase:** Phase 02 — System Architecture & Database Design
+See [DATABASE-DESIGN.md](DATABASE-DESIGN.md) for full table definitions, check constraints, and indexes.
 
 ---
 

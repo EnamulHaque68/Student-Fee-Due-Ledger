@@ -1,11 +1,6 @@
 # API Contracts — Student Fee & Due Ledger
 
-**Client:** Onnorokom Projukti Limited  
-**Source of Truth:** `docs/assignment-brief.pdf` (Pages 2–3 §1.4–1.5), `docs/REQUIREMENTS.md`  
-**Phase:** Phase 02 — System Architecture & Database Design  
 **Base URL:** `http://localhost:8080`
-
-> **Note:** HTTP Methods, Paths, `422` (overpayment), and `409` (duplicate reversal) are mandated by `docs/assignment-brief.pdf`. Specific JSON property shapes and non-422/409 status codes are proposed contracts designed in Phase 02 (`[PROPOSED]`).
 
 ---
 
@@ -31,33 +26,33 @@ All `4xx` / `5xx` responses return `application/problem+json` so the React UI ca
 
 ---
 
-## 2. The Eleven Specified APIs
+## 2. Endpoints
 
 ### API 1: `POST /branches`
 Create a new branch and initialize its gapless receipt counter.
 
-- **Request Body (`[PROPOSED]`):**
+- **Request Body:**
 ```json
 {
   "name": "Dhaka Main",
-  "code": "01"
+  "code": "001"
 }
 ```
-  *(Note: `code` is optional; if omitted, server auto-assigns next sequential 2-digit code `"01"`–`"99"`.)*
+  *(Note: `code` is optional; if omitted, server auto-assigns the next sequential 3-digit code `"001"`–`"999"`.)*
 - **Validation:**
   - `name`: Required, trimmed length `1..120`, unique (case-insensitive).
-  - `code` (if provided): Exactly 2 numeric digits (`"01"`–`"99"`), `"00"` forbidden, unique.
-- **Success Response — `201 Created` (`[PROPOSED]`):**
+  - `code` (if provided): Exactly 3 numeric digits (`"001"`–`"999"`), `"000"` forbidden, unique.
+- **Success Response — `201 Created`:**
 ```json
 {
   "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "code": "01",
+  "code": "001",
   "name": "Dhaka Main",
   "createdAt": "2026-12-11T00:50:00Z"
 }
 ```
-- **Error Responses:** `400 Bad Request` (validation), `409 Conflict` (duplicate name/code), `422 Unprocessable Entity` (branch capacity > 99).
-- **Implementation Notes (Phase 05):** Uses PostgreSQL `pg_advisory_xact_lock` inside a `READ COMMITTED` transaction so concurrent multi-instance branch creations never generate conflicting 2-digit codes, initializes `BranchReceiptCounters` atomically, and invalidates Redis key `ledger:branches:all` after commit.
+- **Error Responses:** `400 Bad Request` (validation), `409 Conflict` (duplicate name/code), `422 Unprocessable Entity` (branch capacity > 999).
+- **Implementation Notes:** Uses PostgreSQL `pg_advisory_xact_lock` inside a `READ COMMITTED` transaction so concurrent multi-instance branch creations never generate conflicting 3-digit codes, initializes `BranchReceiptCounters` atomically, and invalidates Redis key `ledger:branches:all` after commit.
 
 ---
 
@@ -65,26 +60,25 @@ Create a new branch and initialize its gapless receipt counter.
 Retrieve all branches ordered by `code` ascending.
 
 - **Request:** No body or query params.
-- **Caching (Phase 05):** Read-through Redis cache (`ledger:branches:all`, TTL 10 minutes) with automatic fallback to PostgreSQL if Redis is unavailable.
-- **Success Response — `200 OK` (`[PROPOSED]`):**
+- **Caching:** Read-through Redis cache (`ledger:branches:all`, TTL 10 minutes) with automatic fallback to PostgreSQL if Redis is unavailable.
+- **Success Response — `200 OK`:**
 ```json
 [
   {
     "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    "code": "01",
+    "code": "001",
     "name": "Dhaka Main",
     "createdAt": "2026-12-11T00:50:00Z"
   }
 ]
 ```
-- **Implementation Notes (Phase 10):** Single-query SQL projection computing `TotalPaid` from non-reversed payments (`p.Reversal == null`) without N+1 queries; supports case-insensitive `ILIKE` filtering on `Name` and `Mobile`.
 
 ---
 
 ### API 3: `POST /programs`
 Create a program together with its constituent courses and initial whole-Taka fees.
 
-- **Request Body (`[PROPOSED]`):**
+- **Request Body:**
 ```json
 {
   "name": "Web Development",
@@ -96,11 +90,11 @@ Create a program together with its constituent courses and initial whole-Taka fe
   ]
 }
 ```
-  *(Note: `batch` is optional; if provided, server combines into `"{name} - {batch}"` matching the brief's example `"Web Development - Spring 2027 Batch"`.)*
+  *(Note: `batch` is optional; if provided, server combines into `"{name} - {batch}"`.)*
 - **Validation:**
   - `name`: Required, trimmed length `1..150`, unique (case-insensitive).
   - `courses`: Required, `Count >= 1`; each course `name` required (`1..150`), no duplicate course names within the request (case-insensitive); each `fee` must be an integer `> 0` (whole Taka).
-- **Success Response — `201 Created` (`[PROPOSED]`):**
+- **Success Response — `201 Created`:**
 ```json
 {
   "id": "7a1d2b3c-0000-0000-0000-000000000001",
@@ -114,16 +108,16 @@ Create a program together with its constituent courses and initial whole-Taka fe
 }
 ```
 - **Error Responses:** `400 Bad Request` (validation / non-integer fee), `409 Conflict` (duplicate program name).
-- **Implementation Notes (Phase 06):** Persisted atomically in a PostgreSQL `READ COMMITTED` transaction (`Programs`, `Courses`, `ProgramCourses`) and invalidates Redis key `ledger:programs:all` after commit.
+- **Implementation Notes:** Persisted atomically in a PostgreSQL `READ COMMITTED` transaction (`Programs`, `Courses`, `ProgramCourses`) and invalidates Redis key `ledger:programs:all` after commit.
 
 ---
 
 ### API 4: `GET /programs`
 Retrieve all programs with their courses and current fees.
 
-- **Caching (Phase 06):** Read-through Redis cache (`ledger:programs:all`, TTL 10 minutes) with automatic fallback to PostgreSQL on Redis unavailability.
+- **Caching:** Read-through Redis cache (`ledger:programs:all`, TTL 10 minutes) with automatic fallback to PostgreSQL on Redis unavailability.
 
-- **Success Response — `200 OK` (`[PROPOSED]`):**
+- **Success Response — `200 OK`:**
 ```json
 [
   {
@@ -136,7 +130,6 @@ Retrieve all programs with their courses and current fees.
   }
 ]
 ```
-- **Implementation Notes (Phase 10):** Single-query SQL projection computing `TotalPaid` from non-reversed payments (`p.Reversal == null`) without N+1 queries; supports case-insensitive `ILIKE` filtering on `Name` and `Mobile`.
 
 ---
 
@@ -144,7 +137,7 @@ Retrieve all programs with their courses and current fees.
 Update a course's current fee for future admissions only.
 
 - **Route Param:** `courseId` (`uuid`).
-- **Request Body (`[PROPOSED]`):**
+- **Request Body:**
 ```json
 {
   "fee": 14000
@@ -152,7 +145,7 @@ Update a course's current fee for future admissions only.
 ```
 - **Validation:**
   - `fee`: Required, integer `> 0` (reject decimal numbers in JSON via strict integer parsing/validation).
-- **Success Response — `200 OK` (`[PROPOSED]`):**
+- **Success Response — `200 OK`:**
 ```json
 {
   "id": "c1...",
@@ -162,14 +155,14 @@ Update a course's current fee for future admissions only.
 }
 ```
 - **Error Responses:** `400 Bad Request` (invalid fee), `404 Not Found` (`courseId` not found).
-- **Implementation Notes (Phase 06):** Updates `Courses.CurrentFee` and `Courses.UpdatedAt` only (never modifies `StudentCourses` or `Students` fee snapshots), and invalidates Redis key `ledger:programs:all`.
+- **Implementation Notes:** Updates `Courses.CurrentFee` and `Courses.UpdatedAt` only (never modifies `StudentCourses` or `Students` fee snapshots), and invalidates Redis key `ledger:programs:all`.
 
 ---
 
 ### API 6: `POST /students`
 Admit a student, apply discount (`MidpointAwayFromZero`), allocate course-wise discounts, and persist an immutable fee snapshot.
 
-- **Request Body (`[PROPOSED]`):**
+- **Request Body:**
 ```json
 {
   "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -186,7 +179,7 @@ Admit a student, apply discount (`MidpointAwayFromZero`), allocate course-wise d
   - `mobile`: Required, trimmed `1..30`.
   - `courseIds`: Required, `Count >= 1`, distinct UUIDs, **every course must belong to `programId`**.
   - `discountPercent`: `0 <= discountPercent <= 100`, max `2` decimal places (`decimal.Round(d, 2) == d`).
-- **Success Response — `201 Created` (`[PROPOSED]`):**
+- **Success Response — `201 Created`:**
 ```json
 {
   "id": "s1...",
@@ -222,16 +215,16 @@ Admit a student, apply discount (`MidpointAwayFromZero`), allocate course-wise d
 }
 ```
 - **Error Responses:** `400 Bad Request` (validation / course not in program), `404 Not Found` (branch/program missing).
-- **Implementation Notes (Phase 07):** Reads authoritative current course fees directly from PostgreSQL (`ProgramCourses` + `Courses`, never Redis cache), calculates `totalDiscount` using `MidpointRounding.AwayFromZero` and course-wise allocations using Largest Remainder (`FeeCalculator`), and persists `Students` + `StudentCourses` atomically in a `READ COMMITTED` transaction.
+- **Implementation Notes:** Reads authoritative current course fees directly from PostgreSQL (`ProgramCourses` + `Courses`, never Redis cache), calculates `totalDiscount` using `MidpointRounding.AwayFromZero` and course-wise allocations using Largest Remainder (`FeeCalculator`), and persists `Students` + `StudentCourses` atomically in a `READ COMMITTED` transaction.
 
 ---
 
 ### API 7: `GET /students`
 List all students with their program, total payable, total paid, and due. Supports search by name or mobile.
 
-- **Query Params (`[PROPOSED]`):**
+- **Query Params:**
   - `search` (optional `string`): case-insensitive substring match against `Name` or `Mobile`.
-- **Success Response — `200 OK` (`[PROPOSED]`):**
+- **Success Response — `200 OK`:**
 ```json
 [
   {
@@ -249,7 +242,7 @@ List all students with their program, total payable, total paid, and due. Suppor
   }
 ]
 ```
-- **Implementation Notes (Phase 10):** Single-query SQL projection computing `TotalPaid` from non-reversed payments (`p.Reversal == null`) without N+1 queries; supports case-insensitive `ILIKE` filtering on `Name` and `Mobile`.
+- **Implementation Notes:** Single-query SQL projection computing `TotalPaid` from non-reversed payments (`p.Reversal == null`) without N+1 queries; supports case-insensitive `ILIKE` filtering on `Name` and `Mobile`.
 
 ---
 
@@ -257,7 +250,7 @@ List all students with their program, total payable, total paid, and due. Suppor
 Retrieve complete student ledger including course-wise snapshot, payments, reversals, and due.
 
 - **Route Param:** `studentId` (`uuid`).
-- **Success Response — `200 OK` (`[PROPOSED]`):**
+- **Success Response — `200 OK`:**
 ```json
 {
   "id": "s1...",
@@ -288,7 +281,7 @@ Retrieve complete student ledger including course-wise snapshot, payments, rever
       "id": "p1...",
       "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
       "branchName": "Dhaka Main",
-      "receiptNumber": "0100000001",
+      "receiptNumber": "0010000001",
       "amount": 5000,
       "receivedAt": "2026-12-11T02:00:00Z",
       "isReversed": false,
@@ -306,8 +299,8 @@ Retrieve complete student ledger including course-wise snapshot, payments, rever
 Collect a fee payment at the active branch counter with cross-instance student locking and gapless 10-digit receipt generation.
 
 - **Route Param:** `studentId` (`uuid`).
-- **Headers (`[PROPOSED]`):** Optional `Idempotency-Key` (`1..100` chars) to prevent duplicate committed payments on network retries.
-- **Request Body (`[PROPOSED]`):**
+- **Headers:** Optional `Idempotency-Key` (`1..100` chars) to prevent duplicate committed payments on network retries.
+- **Request Body:**
 ```json
 {
   "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -321,7 +314,7 @@ Collect a fee payment at the active branch counter with cross-instance student l
   - `amount`: Required integer whole Taka `> 0`.
   - `receivedAt`: If present, converted to UTC and MUST satisfy `receivedAtUtc <= utcNow`.
   - Inside student row lock: `amount <= recomputedDue` and `recomputedDue > 0` (**HTTP 422** if violated).
-- **Success Response — `201 Created` (`[PROPOSED]`):**
+- **Success Response — `201 Created`:**
 ```json
 {
   "id": "p1...",
@@ -344,7 +337,7 @@ Collect a fee payment at the active branch counter with cross-instance student l
   - `400 Bad Request` (invalid amount `<= 0` / non-integer / malformed timestamp)
   - `404 Not Found` (`studentId` or `branchId` not found)
   - `409 Conflict` (`Idempotency-Key` reused with a different payment payload)
-  - `422 Unprocessable Entity` **[PDF Mandatory]** (`amount > due`, `due == 0`, future `receivedAt`, or receipt capacity exhausted)
+  - `422 Unprocessable Entity` (`amount > due`, `due == 0`, future `receivedAt`, or receipt capacity exhausted)
 
 ---
 
@@ -352,7 +345,7 @@ Collect a fee payment at the active branch counter with cross-instance student l
 Reverse an existing payment once, preserving its receipt number and attributing the reversal to the original payment's branch on the reversal's `Asia/Dhaka` date.
 
 - **Route Param:** `paymentId` (`uuid`).
-- **Request Body (`[PROPOSED]`):**
+- **Request Body:**
 ```json
 {
   "reason": "Wrong student selected by cashier"
@@ -360,7 +353,7 @@ Reverse an existing payment once, preserving its receipt number and attributing 
 ```
 - **Validation:**
   - `reason`: Required, non-whitespace string, trimmed length `1..500`.
-- **Success Response — `201 Created` (`[PROPOSED]`):**
+- **Success Response — `201 Created`:**
 ```json
 {
   "id": "r1...",
@@ -379,8 +372,8 @@ Reverse an existing payment once, preserving its receipt number and attributing 
 - **Error Responses:**
   - `400 Bad Request` (missing/blank `reason`)
   - `404 Not Found` (`paymentId` not found)
-  - `409 Conflict` **[PDF Mandatory]** (payment was already reversed)
-- **Implementation Notes (Phase 09):** Acquires `Students` (`FOR UPDATE`) then `Payments` (`FOR UPDATE OF p`) in canonical lock order, enforces single reversal via `UX_PaymentReversals_PaymentId` (`23505` -> `409`), never edits/deletes `Payments`, never issues a new receipt, and excludes reversed payments from `totalPaid`.
+  - `409 Conflict` (payment was already reversed)
+- **Implementation Notes:** Acquires `Students` (`FOR UPDATE`) then `Payments` (`FOR UPDATE OF p`) in canonical lock order, enforces single reversal via `UX_PaymentReversals_PaymentId` (`23505` -> `409`), never edits/deletes `Payments`, never issues a new receipt, and excludes reversed payments from `totalPaid`.
 
 ---
 
@@ -390,7 +383,7 @@ Retrieve daily collection report for `branchId` on the specified `Asia/Dhaka` (`
 - **Route Param:** `branchId` (`uuid`).
 - **Query Param:** `date` (`YYYY-MM-DD`, required).
 - **Validation:** `branchId` must exist (`404`); `date` must be valid `YYYY-MM-DD` (`400` if missing/invalid).
-- **Success Response — `200 OK` (`[PROPOSED]`):**
+- **Success Response — `200 OK`:**
 ```json
 {
   "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -431,32 +424,4 @@ Retrieve daily collection report for `branchId` on the specified `Asia/Dhaka` (`
 }
 ```
 - **Error Responses:** `400 Bad Request` (invalid/missing `date`), `404 Not Found` (`branchId` not found).
-- **Implementation Notes (Phase 10):** Evaluates exact `Asia/Dhaka` (`UTC+6`) half-open day window `[startUtc, endUtc)`, attributes reversals strictly by `Payment.BranchId` and `ReversedAt`, and caches closed historical dates (`date < todayDhaka`) in Redis (`ledger:collections:{branchId}:{date}`, TTL 60m) while always querying today live.
-
----
-
-## 3. Optional Bonus API (`[PROPOSED]` — PDF p.3 §1.6)
-
-### Bonus API: `GET /branches/{branchId}/due-report`
-Return total due of all students admitted in `branchId`, broken down by program.
-
-- **Success Response — `200 OK` (`[PROPOSED]`):**
-```json
-{
-  "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "branchName": "Dhaka Main",
-  "totalStudentCount": 25,
-  "totalDue": 320000,
-  "programs": [
-    {
-      "programId": "7a1d2b3c-0000-0000-0000-000000000001",
-      "programName": "Web Development - Spring 2027 Batch",
-      "studentCount": 15,
-      "totalPayable": 344250,
-      "totalPaid": 144250,
-      "totalDue": 200000
-    }
-  ]
-}
-```
-- **Error Responses:** `404 Not Found` (`branchId` not found).
+- **Implementation Notes:** Evaluates exact `Asia/Dhaka` (`UTC+6`) half-open day window `[startUtc, endUtc)`, attributes reversals strictly by `Payment.BranchId` and `ReversedAt`, and caches closed historical dates (`date < todayDhaka`) in Redis (`ledger:collections:{branchId}:{date}`, TTL 60m) while always querying today live.

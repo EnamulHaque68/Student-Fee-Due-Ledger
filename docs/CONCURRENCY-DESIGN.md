@@ -1,12 +1,8 @@
 # Concurrency & Reversal Design — Student Fee & Due Ledger
 
-**Client:** Onnorokom Projukti Limited  
-**Source of Truth:** `docs/assignment-brief.pdf` (Pages 1 & 3 §1.5), `docs/REQUIREMENTS.md`  
-**Phase:** Phase 02 — System Architecture & Database Design
-
 ---
 
-## 1. Multi-Instance Concurrency Model (Task 5)
+## 1. Multi-Instance Concurrency Model
 
 In production, multiple stateless `.NET 8+` API instances run simultaneously behind a load balancer. In-memory synchronization primitives (`lock`, `SemaphoreSlim`) only synchronize threads within one process and **fail across instances**. Therefore, **PostgreSQL row-level pessimistic locking** inside ACID transactions is the single concurrency authority.
 
@@ -89,7 +85,7 @@ Return 201 Created                           Recompute due inside TX (reads comm
 
 ---
 
-## 4. Payment Reversal Flow & Immutability (Task 6)
+## 4. Payment Reversal Flow & Immutability
 
 ### Immutability Guarantees
 - `Payments` rows are **insert-only**: no API endpoint, repository method, or service updates or deletes a `Payments` row.
