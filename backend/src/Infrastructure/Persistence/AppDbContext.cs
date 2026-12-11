@@ -1,17 +1,24 @@
 using Microsoft.EntityFrameworkCore;
+using StudentFeeDueLedger.Domain.Entities;
 
 namespace StudentFeeDueLedger.Infrastructure.Persistence;
 
-/// <summary>
-/// Entity Framework Core database context for Student Fee &amp; Due Ledger.
-/// Business entity DbSets and configurations are added in Phases 04–06.
-/// </summary>
 public sealed class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options)
     {
     }
+
+    public DbSet<Branch> Branches => Set<Branch>();
+    public DbSet<Program> Programs => Set<Program>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<ProgramCourse> ProgramCourses => Set<ProgramCourse>();
+    public DbSet<Student> Students => Set<Student>();
+    public DbSet<StudentCourse> StudentCourses => Set<StudentCourse>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentReversal> PaymentReversals => Set<PaymentReversal>();
+    public DbSet<BranchReceiptCounter> BranchReceiptCounters => Set<BranchReceiptCounter>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
