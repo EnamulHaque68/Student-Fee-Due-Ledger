@@ -1,5 +1,10 @@
 namespace StudentFeeDueLedger.Application.Students;
 
+public sealed record StudentPaymentReversalDto(
+    Guid Id,
+    string Reason,
+    DateTimeOffset ReversedAt);
+
 public sealed record StudentPaymentItemDto(
     Guid Id,
     Guid BranchId,
@@ -8,7 +13,8 @@ public sealed record StudentPaymentItemDto(
     string ReceiptNumber,
     long Amount,
     DateTimeOffset ReceivedAt,
-    bool IsReversed);
+    bool IsReversed,
+    StudentPaymentReversalDto? Reversal);
 
 public sealed record StudentDetailsDto(
     Guid Id,

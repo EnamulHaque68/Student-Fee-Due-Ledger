@@ -51,7 +51,13 @@ public sealed class StudentDetailsRepository : IStudentDetailsRepository
                         p.ReceiptNumber,
                         p.Amount,
                         p.ReceivedAt,
-                        p.Reversal != null))
+                        p.Reversal != null,
+                        p.Reversal != null
+                            ? new StudentPaymentReversalDto(
+                                p.Reversal.Id,
+                                p.Reversal.Reason,
+                                p.Reversal.ReversedAt)
+                            : null))
                     .ToList()
             })
             .SingleOrDefaultAsync(cancellationToken);

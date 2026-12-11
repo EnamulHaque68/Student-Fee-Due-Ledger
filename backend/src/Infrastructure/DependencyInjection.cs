@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IStudentAdmissionRepository, StudentAdmissionRepository>();
         services.AddScoped<IStudentDetailsRepository, StudentDetailsRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IReversalRepository, ReversalRepository>();
 
         services.AddHealthChecks()
             .AddCheck<PostgreSqlHealthCheck>("postgresql", failureStatus: HealthStatus.Unhealthy, tags: new[] { "ready", "db" })

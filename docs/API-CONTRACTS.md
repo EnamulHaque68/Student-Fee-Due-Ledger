@@ -357,25 +357,27 @@ Reverse an existing payment once, preserving its receipt number and attributing 
 ```
 - **Validation:**
   - `reason`: Required, non-whitespace string, trimmed length `1..500`.
-- **Success Response — `201 Created` *(or `200 OK`)* (`[PROPOSED]`):**
+- **Success Response — `201 Created` (`[PROPOSED]`):**
 ```json
 {
   "id": "r1...",
   "paymentId": "p1...",
   "studentId": "s1...",
   "branchId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-  "branchName": "Dhaka Main",
-  "receiptNumber": "0100000001",
+  "branchCode": "001",
+  "branchName": "Dhaka",
+  "receiptNumber": "0010000001",
   "amount": 5000,
-  "reason": "Wrong student selected by cashier",
+  "reason": "Incorrect payment amount",
   "reversedAt": "2026-12-11T03:15:00Z",
-  "studentDueAfterReversal": 22950
+  "studentDueAfterReversal": 15000
 }
 ```
 - **Error Responses:**
   - `400 Bad Request` (missing/blank `reason`)
   - `404 Not Found` (`paymentId` not found)
   - `409 Conflict` **[PDF Mandatory]** (payment was already reversed)
+- **Implementation Notes (Phase 09):** Acquires `Students` (`FOR UPDATE`) then `Payments` (`FOR UPDATE OF p`) in canonical lock order, enforces single reversal via `UX_PaymentReversals_PaymentId` (`23505` -> `409`), never edits/deletes `Payments`, never issues a new receipt, and excludes reversed payments from `totalPaid`.
 
 ---
 

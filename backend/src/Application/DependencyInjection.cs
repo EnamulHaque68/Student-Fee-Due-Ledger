@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<IAdmitStudentHandler, AdmitStudentHandler>();
         services.AddScoped<IGetStudentDetailsHandler, GetStudentDetailsHandler>();
         services.AddScoped<IRecordPaymentHandler, RecordPaymentHandler>();
+        services.AddScoped<IReversePaymentHandler, ReversePaymentHandler>();
 
         return services;
     }

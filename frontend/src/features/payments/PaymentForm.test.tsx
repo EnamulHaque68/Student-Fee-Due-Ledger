@@ -65,6 +65,7 @@ describe('StudentDetailsPage & PaymentForm', () => {
                     amount: paidTotal,
                     receivedAt: '2026-12-11T02:00:00Z',
                     isReversed: false,
+                    reversal: null,
                   },
                 ]
               : [],

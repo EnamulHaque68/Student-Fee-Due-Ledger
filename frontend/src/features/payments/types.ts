@@ -1,5 +1,11 @@
 import type { AdmittedCourseBreakdown } from '../admission/types';
 
+export interface StudentPaymentReversal {
+  id: string;
+  reason: string;
+  reversedAt: string;
+}
+
 export interface StudentPaymentItem {
   id: string;
   branchId: string;
@@ -9,6 +15,7 @@ export interface StudentPaymentItem {
   amount: number;
   receivedAt: string;
   isReversed: boolean;
+  reversal: StudentPaymentReversal | null;
 }
 
 export interface StudentDetails {
@@ -51,4 +58,22 @@ export interface PaymentReceipt {
   totalPaid: number;
   dueAfterPayment: number;
   instituteName: string;
+}
+
+export interface ReversePaymentPayload {
+  reason: string;
+}
+
+export interface PaymentReversalResult {
+  id: string;
+  paymentId: string;
+  studentId: string;
+  branchId: string;
+  branchCode: string;
+  branchName: string;
+  receiptNumber: string;
+  amount: number;
+  reason: string;
+  reversedAt: string;
+  studentDueAfterReversal: number;
 }
