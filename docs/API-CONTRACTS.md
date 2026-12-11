@@ -219,7 +219,8 @@ Admit a student, apply discount (`MidpointAwayFromZero`), allocate course-wise d
   ]
 }
 ```
-- **Error Responses:** `400 Bad Request` (validation / course not in program), `404 Not Found` (branch/program/course missing).
+- **Error Responses:** `400 Bad Request` (validation / course not in program), `404 Not Found` (branch/program missing).
+- **Implementation Notes (Phase 07):** Reads authoritative current course fees directly from PostgreSQL (`ProgramCourses` + `Courses`, never Redis cache), calculates `totalDiscount` using `MidpointRounding.AwayFromZero` and course-wise allocations using Largest Remainder (`FeeCalculator`), and persists `Students` + `StudentCourses` atomically in a `READ COMMITTED` transaction.
 
 ---
 

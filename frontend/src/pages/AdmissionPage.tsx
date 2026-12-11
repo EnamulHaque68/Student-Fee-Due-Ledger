@@ -1,11 +1,17 @@
+import { AdmissionForm } from '../features/admission/AdmissionForm';
+
 export function AdmissionPage() {
   return (
-    <section className="card">
-      <h2>Student Admission (ভর্তি)</h2>
-      <p className="muted">
-        Student admission, multi-course selection, discount %, and course-wise breakdown UI will be
-        implemented in Phase 10.
-      </p>
-    </section>
+    <div className="page-stack">
+      <section className="card">
+        <h2>Student Admission (ভর্তি)</h2>
+        <p className="muted">
+          Enroll a student into one program with one or more courses. Fees and discounts are frozen
+          as an immutable admission snapshot.
+        </p>
+      </section>
+
+      <AdmissionForm />
+    </div>
   );
 }
