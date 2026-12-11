@@ -29,8 +29,8 @@
 
 | Req ID | PDF Page & Section | Requirement | Planned Phase | Future Test Evidence |
 |---|---|---|---|---|
-| **REQ-UI-001** | Page 2 §1.3 | No login required; global branch dropdown at top of page sets collecting branch for payments. | Phase 09 | UI test verifying branch selector persists across screens and payment uses selected branch. |
-| **REQ-UI-002** | Page 2 §1.3 | **Screen 1 (Setup / Admin):** Create branch, create program with courses, change course fee. | Phase 10 | UI + integration test: create branch, program+courses, patch course fee, verify dropdown & catalog update. |
+| **REQ-UI-001** | Page 2 §1.3 | No login required; global branch dropdown at top of page sets collecting branch for payments. | Phase 05 (Shell/Dropdown) & Phase 09–11 | Branch dropdown wired to `GET /branches` in `MainLayout` (`BranchContext`); payment usage verified in Phase 11. |
+| **REQ-UI-002** | Page 2 §1.3 | **Screen 1 (Setup / Admin):** Create branch, create program with courses, change course fee. | Phase 05 (Branches) & Phase 06/10 | Branch form/list verified in `BranchManagement.test.tsx`; Programs/Courses added in Phase 06. |
 | **REQ-UI-003** | Page 2 §1.3 | **Screen 2 (Student Admission):** Name, mobile, program, multiple courses, discount %; on save displays course-wise fee, discount, payable. | Phase 10 | UI test: submit multi-course admission with 15% discount, verify per-course table rendered on save. |
 | **REQ-UI-004** | Page 2 §1.3 | **Screen 3 (Student List):** Show all students, program, total payable, total paid, due; search by name or mobile. | Phase 10 | UI + API test: filter by partial name and mobile, verify totals match ledger. |
 | **REQ-UI-005** | Page 2 §1.3 | **Screen 4 (Student Details):** Course-wise fee/discount/payable, total paid, due, all payments & reversals, "টাকা নাও" form (amount, optional receivedAt), "Reverse" button with mandatory reason. | Phase 11 | UI test: verify full ledger breakdown, take payment with/without timestamp, reverse with reason. |
@@ -46,8 +46,8 @@
 
 | Req ID | PDF Page & Section | Requirement | Planned Phase | Future Test Evidence |
 |---|---|---|---|---|
-| **REQ-API-001** | Page 2 §1.4 (#1) | `POST /branches` — Create branch. | Phase 05 | Integration test: valid creation returns 201 + branch code; duplicate returns 409. |
-| **REQ-API-002** | Page 2 §1.4 (#2) | `GET /branches` — List all branches. | Phase 05 | Integration test: returns all created branches with codes. |
+| **REQ-API-001** | Page 2 §1.4 (#1) | `POST /branches` — Create branch. | Phase 05 (Implemented) | `BranchHandlersTests` (unit) + `BranchesEndpointTests` (API + PostgreSQL + cache invalidation). |
+| **REQ-API-002** | Page 2 §1.4 (#2) | `GET /branches` — List all branches. | Phase 05 (Implemented) | `BranchHandlersTests` (unit) + `BranchesEndpointTests` (API + PostgreSQL). |
 | **REQ-API-003** | Page 2 §1.4 (#3) | `POST /programs` — Create program with courses and fees. | Phase 05 | Integration test: atomic creation of program + courses; invalid/decimal fee returns 400. |
 | **REQ-API-004** | Page 2 §1.4 (#4) | `GET /programs` — List all programs with courses and current fees. | Phase 05 | Integration test: reflects current fees after `PATCH /courses/{courseId}`. |
 | **REQ-API-005** | Page 2 §1.4 (#5) | `PATCH /courses/{courseId}` — Update course fee. | Phase 05 | Integration test: updates course fee without mutating existing admitted students. |

@@ -3,10 +3,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using StackExchange.Redis;
+using StudentFeeDueLedger.Application.Branches;
 using StudentFeeDueLedger.Application.Common.Interfaces;
 using StudentFeeDueLedger.Infrastructure.Caching;
 using StudentFeeDueLedger.Infrastructure.HealthChecks;
 using StudentFeeDueLedger.Infrastructure.Persistence;
+using StudentFeeDueLedger.Infrastructure.Persistence.Repositories;
 using StudentFeeDueLedger.Infrastructure.Time;
 
 namespace StudentFeeDueLedger.Infrastructure;
@@ -37,6 +39,7 @@ public static class DependencyInjection
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisOptions));
         services.AddSingleton<ICacheService, RedisCacheService>();
         services.AddSingleton<IDateTimeProvider, BangladeshDateTimeProvider>();
+        services.AddScoped<IBranchRepository, BranchRepository>();
 
         services.AddHealthChecks()
             .AddCheck<PostgreSqlHealthCheck>("postgresql", failureStatus: HealthStatus.Unhealthy, tags: new[] { "ready", "db" })

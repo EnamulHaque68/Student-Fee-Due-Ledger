@@ -57,6 +57,7 @@ Create a new branch and initialize its gapless receipt counter.
 }
 ```
 - **Error Responses:** `400 Bad Request` (validation), `409 Conflict` (duplicate name/code), `422 Unprocessable Entity` (branch capacity > 99).
+- **Implementation Notes (Phase 05):** Uses PostgreSQL `pg_advisory_xact_lock` inside a `READ COMMITTED` transaction so concurrent multi-instance branch creations never generate conflicting 2-digit codes, initializes `BranchReceiptCounters` atomically, and invalidates Redis key `ledger:branches:all` after commit.
 
 ---
 
@@ -64,6 +65,7 @@ Create a new branch and initialize its gapless receipt counter.
 Retrieve all branches ordered by `code` ascending.
 
 - **Request:** No body or query params.
+- **Caching (Phase 05):** Read-through Redis cache (`ledger:branches:all`, TTL 10 minutes) with automatic fallback to PostgreSQL if Redis is unavailable.
 - **Success Response — `200 OK` (`[PROPOSED]`):**
 ```json
 [

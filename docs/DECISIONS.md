@@ -90,3 +90,10 @@
 
 ## DEC-11: Optional Bonus Scope **[CONFIRM]**
 - **Decision Designed:** Phase 2 includes contracts and schema support for **Bonus 1** (`GET /branches/{branchId}/due-report`) and **Bonus 2** (load test script + README results). Please confirm whether to build both bonus features alongside the mandatory core in Phases 07/11/12.
+
+---
+
+## DEC-12: Advisory Lock for Cross-Instance Branch Code Allocation (`POST /branches`)
+- **Problem:** When multiple backend instances concurrently execute `POST /branches` without an explicit `code`, reading existing codes and picking the next `01`–`99` slot without serialization would cause race-condition `UX_Branches_Code` failures.
+- **Decision (Phase 05):** Acquire PostgreSQL `SELECT pg_advisory_xact_lock(1001)` inside the `CreateWithCounterAsync` transaction before querying used codes and inserting `Branch` + `BranchReceiptCounter`.
+- **Trade-off:** Branch creation is infrequent admin setup, so serializing branch creation via a transaction-scoped advisory lock has zero runtime impact on payment throughput while guaranteeing conflict-free auto-assigned branch codes across all instances.

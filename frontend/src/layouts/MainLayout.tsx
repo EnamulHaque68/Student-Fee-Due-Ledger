@@ -1,8 +1,10 @@
 import { NavLink, Outlet } from 'react-router-dom';
+import { useBranchContext } from '../features/branches/BranchContext';
 import { formatDhakaDateTime } from '../utils/dhakaTime';
 
 export function MainLayout() {
   const dhakaNow = formatDhakaDateTime(new Date());
+  const { branches, activeBranchId, setActiveBranchId, loading } = useBranchContext();
 
   return (
     <div className="app-shell">
@@ -25,8 +27,21 @@ export function MainLayout() {
         <div className="topbar-controls">
           <label className="branch-select-label" htmlFor="global-branch-select">
             Active Branch:
-            <select id="global-branch-select" disabled defaultValue="">
-              <option value="">Branches loaded in Phase 05+</option>
+            <select
+              id="global-branch-select"
+              value={activeBranchId}
+              onChange={(e) => setActiveBranchId(e.target.value)}
+              disabled={loading || branches.length === 0}
+            >
+              {branches.length === 0 ? (
+                <option value="">{loading ? 'Loading branches...' : 'No branches yet'}</option>
+              ) : (
+                branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    [{branch.code}] {branch.name}
+                  </option>
+                ))
+              )}
             </select>
           </label>
           <span className="dhaka-clock" title="Bangladesh Standard Time (UTC+6)">

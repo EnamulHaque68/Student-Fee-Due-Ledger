@@ -1,11 +1,17 @@
+import { BranchManagement } from '../features/branches/BranchManagement';
+
 export function SetupPage() {
   return (
-    <section className="card">
-      <h2>Setup (Admin)</h2>
-      <p className="muted">
-        Branch creation, program with courses creation, and course fee update UI will be implemented
-        in Phase 10.
-      </p>
-    </section>
+    <div className="page-stack">
+      <section className="card">
+        <h2>Setup (Admin)</h2>
+        <p className="muted">
+          Manage training institute branches below. Program &amp; course setup and course fee
+          updates will be added in Phase 06.
+        </p>
+      </section>
+
+      <BranchManagement />
+    </div>
   );
 }
