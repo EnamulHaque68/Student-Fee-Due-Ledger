@@ -22,7 +22,7 @@ Represents physical training center branches.
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
 | `Id` | `uuid` | `PK` | Primary key |
-| `Code` | `varchar(2)` | `NOT NULL`, `UNIQUE`, `CHECK ("Code" ~ '^[0-9]{2}$' AND "Code" <> '00')` | Two-digit zero-padded branch code (`01`–`99`) used as prefix of the 10-digit receipt number (see `RECEIPT-DESIGN.md` & `DECISIONS.md`) |
+| `Code` | `varchar(3)` | `NOT NULL`, `UNIQUE`, `CHECK ("Code" ~ '^[0-9]{3}$' AND "Code" <> '000')` | Three-digit zero-padded branch code (`001`–`999`) used as the prefix of the 10-digit receipt number (see `DECISIONS.md`) |
 | `Name` | `varchar(120)` | `NOT NULL` | Display name (e.g., `"Dhaka Main"`) |
 | `CreatedAt` | `timestamptz` | `NOT NULL` | UTC creation timestamp |
 
@@ -169,7 +169,7 @@ Transactional per-branch counter table replacing PostgreSQL `SEQUENCE` to ensure
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
 | `BranchId` | `uuid` | `PK`, `FK -> Branches("Id") ON DELETE RESTRICT` | One counter row per branch |
-| `LastSequence` | `bigint` | `NOT NULL`, `CHECK ("LastSequence" >= 0 AND "LastSequence" <= 99999999)` | Last committed 8-digit sequence (`0` initially; first receipt = `1`) |
+| `LastSequence` | `bigint` | `NOT NULL`, `CHECK ("LastSequence" >= 0 AND "LastSequence" <= 9999999)` | Last committed 7-digit sequence (`0` initially; first receipt = `1`) |
 | `UpdatedAt` | `timestamptz` | `NOT NULL` | Last increment UTC timestamp |
 
 ---
@@ -203,8 +203,7 @@ Student admission and details views present a **course-wise fee, discount, and p
    - $\text{rem}_i = \text{exact}_i - \text{floor}_i$
 2. Compute remainder Taka to distribute:
    $$\Delta = \text{totalDiscount} - \sum_{i=1}^{k} \text{floor}_i$$
-   **Mathematical Guarantee:** Since $\text{floor}_i \le \text{exact}_i$, $\sum \text{floor}_i \le \sum \text{exact}_i = \text{rawTotalDiscount}$. Since $\sum \text{floor}_i$ is an integer, $\sum \text{floor}_i \le \lfloor \text{rawTotalDiscount} \rfloor \le \text{totalDiscount}$. Therefore $0 \le \Delta \le k$ **always** holds (and since $\text{totalDiscount} \le \text{totalFee}$ and each $\text{fee}_i \ge \text{floor}_i$, distributing $+1$ to courses with $\text{rem}_i > 0$ — or top $\Delta$ remainders — never exceeds $\text{fee}_i$!).
-   *(Wait—double-check the $\text{fee}_i$ bound! If $\text{rem}_i > 0$, then $\text{exact}_i > \text{floor}_i$. Since $\text{discountPercent} \le 100$, $\text{exact}_i \le \text{fee}_i$. Therefore $\text{floor}_i < \text{exact}_i \le \text{fee}_i$, so $\text{floor}_i + 1 \le \text{fee}_i$ strictly! And how many courses can have $\text{rem}_i > 0$? Wait: if $\text{totalDiscount} = \lfloor \text{rawTotalDiscount} \rfloor$ or $\lceil \text{rawTotalDiscount} \rceil$: if $\text{rawTotalDiscount}$ is an integer, $\Delta \le$ count of courses with $\text{rem}_i > 0$. What if $\text{rawTotalDiscount}$ is NOT an integer? Then at least one course has $\text{rem}_i > 0$, and since $\sum \text{rem}_i = \text{rawTotalDiscount} - \sum \text{floor}_i$, we have $\Delta = \text{round}(\sum \text{rem}_i) \le \lceil \sum \text{rem}_i \rceil \le$ count of courses with $\text{rem}_i > 0$ because each $\text{rem}_i < 1$! Therefore, every course receiving $+1$ strictly satisfies $\text{rem}_i > 0 \implies \text{floor}_i + 1 \le \text{fee}_i$!)*
+   **Mathematical Guarantee:** Since $\text{floor}_i \le \text{exact}_i$, we have $\sum \text{floor}_i \le \lfloor \text{rawTotalDiscount} \rfloor \le \text{totalDiscount}$, so $0 \le \Delta \le k$. Every course with $\text{rem}_i > 0$ also satisfies $\text{floor}_i + 1 \le \text{fee}_i$ because $\text{discountPercent} \le 100$.
 3. Sort courses by `rem_i DESC, CourseId ASC`, add `+1` to the first $\Delta$ courses.
 4. Set `PayableAmount_i = FeeSnapshot_i - DiscountAllocated_i`.
 

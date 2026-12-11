@@ -45,7 +45,7 @@ export function calculateFeePreview(
   const flooredSum = working.reduce((sum, item) => sum + item.floored, 0);
   const remainderToDistribute = totalDiscount - flooredSum;
 
-  const bonusIds = new Set(
+  const remainderCourseIds = new Set(
     [...working]
       .sort((a, b) => {
         if (b.remainderNumerator !== a.remainderNumerator) {
@@ -58,7 +58,7 @@ export function calculateFeePreview(
   );
 
   const courses: CoursePreviewLine[] = working.map(({ course, floored }) => {
-    const discount = floored + (bonusIds.has(course.id) ? 1 : 0);
+    const discount = floored + (remainderCourseIds.has(course.id) ? 1 : 0);
     return {
       courseId: course.id,
       courseName: course.name,

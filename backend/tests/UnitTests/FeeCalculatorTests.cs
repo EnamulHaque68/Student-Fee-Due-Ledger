@@ -7,7 +7,7 @@ namespace StudentFeeDueLedger.UnitTests;
 public sealed class FeeCalculatorTests
 {
     [Fact]
-    public void CalculateAdmissionFees_RoundsHalfUpAwayFromZero_MatchesBriefExample()
+    public void CalculateAdmissionFees_RoundsHalfUpAwayFromZero()
     {
         var courses = new[]
         {

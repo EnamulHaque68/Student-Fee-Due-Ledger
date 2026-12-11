@@ -20,14 +20,13 @@ StudentFeeDueLedger/
 │       ├── UnitTests/               # Domain, fee calculation, timezone & handler unit tests (xUnit)
 │       └── IntegrationTests/        # Health, cloud connection parser & PostgreSQL concurrency tests
 ├── frontend/                        # React 18 + TypeScript + Vite SPA (Tailwind CSS, Recharts, TanStack Query)
-├── docs/                            # Architecture, ER diagram, DB schema, concurrency & deployment guides
+├── docs/                            # Architecture, schema, API contracts & deployment notes
 ├── scripts/
 │   └── load-test.mjs                # Concurrent load & overpayment/receipt-gap verification script
 ├── docker-compose.yml               # Local PostgreSQL 16 & Redis 7 with persistent volumes
 ├── render.yaml                      # Free-tier Render Web Service blueprint
 ├── .env.example                     # Environment variable template
 ├── DECISIONS.md                     # Architectural, concurrency, receipt & caching decisions
-├── AI_USAGE.md                      # AI-assisted engineering & review notes
 └── README.md
 ```
 
@@ -149,15 +148,14 @@ With `.env` configured, PostgreSQL + Redis running, and the API running on `http
 BASE_URL=http://localhost:8080 CONCURRENCY=20 node scripts/load-test.mjs
 ```
 
-> **Verification Status:** Backend unit tests (69/69), liveness & cloud parser integration tests (5/5), live Swagger/validation HTTP probes, and frontend checks (`prettier`, `tsc`, `eslint`, 20/20 Vitest tests, `vite build`) passed locally. Running the 14 PostgreSQL transaction/concurrency integration tests and `scripts/load-test.mjs` requires an environment with `.env` PostgreSQL credentials and Redis running. See [docs/TEST-REPORT.md](docs/TEST-REPORT.md) and [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md).
+> **Verification Status:** Backend unit tests (69/69), liveness & cloud parser integration tests (5/5), and frontend checks (`prettier`, `tsc`, `eslint`, 20/20 Vitest tests, `vite build`) pass out of the box. Running the PostgreSQL transaction/concurrency integration tests and `scripts/load-test.mjs` requires an environment with `.env` PostgreSQL credentials and Redis running.
 
 ---
 
 ## Documentation
 
-- [docs/FREE-DEPLOYMENT.md](docs/FREE-DEPLOYMENT.md) — Free cloud deployment guide (Neon, Upstash, Render, Vercel)
 - [DECISIONS.md](DECISIONS.md) — Architecture, receipt, locking & caching trade-offs
-- [AI_USAGE.md](AI_USAGE.md) — AI collaboration & manual review fixes
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) & [docs/DATABASE-DESIGN.md](docs/DATABASE-DESIGN.md)
-- [docs/CONCURRENCY-DESIGN.md](docs/CONCURRENCY-DESIGN.md) & [docs/RECEIPT-DESIGN.md](docs/RECEIPT-DESIGN.md)
-- [docs/TEST-REPORT.md](docs/TEST-REPORT.md) & [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System & frontend architecture
+- [docs/DATABASE-DESIGN.md](docs/DATABASE-DESIGN.md) — PostgreSQL schema & financial calculation rules
+- [docs/API-CONTRACTS.md](docs/API-CONTRACTS.md) — HTTP endpoint contracts & error codes
+- [docs/FREE-DEPLOYMENT.md](docs/FREE-DEPLOYMENT.md) — Cloud deployment notes (Neon, Upstash, Render, Vercel)

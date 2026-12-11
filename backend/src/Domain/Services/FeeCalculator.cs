@@ -78,7 +78,7 @@ public static class FeeCalculator
 
         long remainderTakaToDistribute = totalDiscount - working.Sum(x => x.Floored);
 
-        var bonusCourseIds = working
+        var remainderCourseIds = working
             .OrderByDescending(x => x.Remainder)
             .ThenBy(x => x.Course.CourseId)
             .Take((int)remainderTakaToDistribute)
@@ -87,7 +87,7 @@ public static class FeeCalculator
 
         var allocations = working.Select(x =>
         {
-            long allocatedDiscount = x.Floored + (bonusCourseIds.Contains(x.Course.CourseId) ? 1L : 0L);
+            long allocatedDiscount = x.Floored + (remainderCourseIds.Contains(x.Course.CourseId) ? 1L : 0L);
             long payable = x.Course.CurrentFee - allocatedDiscount;
             return new CourseFeeAllocation(
                 x.Course.CourseId,
